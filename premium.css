@@ -661,4 +661,254 @@ main { padding-top: 1.5rem; padding-bottom: 2rem; }
   color: #d8f99f !important; /* very bright lime green */
 }
 
+/* ============================================================
+   BRAND ICON THEME TRIGGER (Layout-neutral, Admin-only)
+   ============================================================ */
+header.bg-emerald-600 button#btnBrandTheme {
+  background: transparent !important;
+  color: inherit !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  cursor: default;
+}
+header.bg-emerald-600 button#btnBrandTheme.is-admin-theme-btn {
+  cursor: pointer;
+}
+header.bg-emerald-600 button#btnBrandTheme:hover {
+  background: transparent !important;
+}
+header.bg-emerald-600 button#btnBrandTheme.is-admin-theme-btn:hover {
+  transform: scale(1.08);
+}
+header.bg-emerald-600 button#btnBrandTheme.is-admin-theme-btn:active {
+  transform: scale(0.95);
+}
+
+#themePickerModal .theme-option-btn {
+  background-color: var(--bc-card-hover) !important;
+  border-color: var(--bc-line) !important;
+}
+#themePickerModal .theme-option-btn.is-active {
+  border-color: var(--bc-primary) !important;
+  box-shadow: 0 0 0 2px var(--bc-primary-glow) !important;
+}
+#themePickerModal .theme-option-btn.is-active .theme-active-badge {
+  display: inline-block !important;
+  background-color: var(--bc-primary) !important;
+  color: #121315 !important;
+}
+
+/* ============================================================
+   🎄 CHRISTMAS STORYBOARD THEME (Dark Storyboard — Pure Visual Layer)
+   Sizing, spacing, grids, and functional layouts are untouched.
+   ============================================================ */
+html.theme-christmas,
+html.theme-christmas.dark {
+  --bc-primary:        #f5c451; /* Warm Christmas Gold / Candlelight */
+  --bc-primary-hover:  #e5b038;
+  --bc-primary-glow:   rgba(245, 196, 81, 0.34);
+  --bc-primary-tint:   rgba(34, 197, 94, 0.14);
+
+  --bc-ink:            #f6efe4; /* Warm Sketchbook Cream */
+  --bc-ink-soft:       #dfd5c5;
+  --bc-muted:          #98a6bd;
+  --bc-line:           rgba(246, 239, 228, 0.24);
+  --bc-line-strong:    rgba(246, 239, 228, 0.42);
+
+  --bc-bg:             #0f1522; /* Midnight Winter Storyboard Navy */
+  --bc-card:           #161f31; /* Dark Sketch Panel */
+  --bc-card-hover:     #1e2a40;
+
+  --bc-shadow-sm:      2px 2px 0 rgba(246, 239, 228, 0.10), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --bc-shadow-md:      3px 3px 0 rgba(245, 196, 81, 0.14), 0 10px 26px -6px rgba(0, 0, 0, 0.55);
+  --bc-shadow-lg:      4px 4px 0 rgba(245, 196, 81, 0.18), 0 18px 42px -8px rgba(0, 0, 0, 0.70);
+  --bc-shadow-primary: 2px 2px 0 rgba(245, 196, 81, 0.55), 0 6px 16px -4px rgba(220, 38, 38, 0.45);
+}
+
+/* Storyboard midnight dot-grid + warm festive ambient glow */
+html.theme-christmas body {
+  background-color: var(--bc-bg) !important;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(246, 239, 228, 0.055) 1px, transparent 0),
+    radial-gradient(760px 480px at -5% -5%, rgba(220, 38, 38, 0.16), transparent 62%),
+    radial-gradient(720px 520px at 105% 12%, rgba(34, 197, 94, 0.13), transparent 60%),
+    radial-gradient(640px 440px at 50% 105%, rgba(245, 196, 81, 0.10), transparent 62%) !important;
+  background-size: 22px 22px, auto, auto, auto !important;
+  background-attachment: fixed !important;
+  color: var(--bc-ink) !important;
+}
+
+/* Show hand-drawn storyboard backdrop & gentle snowflakes */
+html.theme-christmas #xmasBackdrop {
+  display: block !important;
+}
+
+.xmas-snow-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.xmas-flake {
+  position: absolute;
+  top: -24px;
+  color: rgba(246, 239, 228, 0.28);
+  font-size: 13px;
+  user-select: none;
+  animation: xmas-snow-fall linear infinite;
+}
+
+@keyframes xmas-snow-fall {
+  0%   { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: 0.35; }
+  85%  { opacity: 0.25; }
+  100% { transform: translate3d(18px, 102vh, 0) rotate(180deg); opacity: 0; }
+}
+
+/* Sketch Santa Hat perched on the BadCount icon */
+html.theme-christmas .xmas-logo-hat {
+  display: block !important;
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 20px;
+  height: 15px;
+  transform: rotate(12deg);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+/* Header: Midnight Storyboard with hand-drawn festive fairy-light garland border */
+html.theme-christmas header.bg-emerald-600 {
+  background: linear-gradient(180deg, #131c2e 0%, #0f1625 100%) !important;
+  border-bottom: 1.5px dashed rgba(245, 196, 81, 0.45) !important;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.65) !important;
+}
+
+html.theme-christmas header.bg-emerald-600::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 6px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle 2.5px at 14px 3px, #ef4444 90%, transparent 100%),
+    radial-gradient(circle 2.5px at 42px 3px, #f5c451 90%, transparent 100%),
+    radial-gradient(circle 2.5px at 70px 3px, #4ade80 90%, transparent 100%),
+    radial-gradient(circle 2.5px at 98px 3px, #f6efe4 90%, transparent 100%);
+  background-size: 112px 6px;
+  background-repeat: repeat-x;
+  opacity: 0.72;
+}
+
+html.theme-christmas header.bg-emerald-600 #logoLink span:last-child {
+  color: #fffaf0 !important;
+}
+html.theme-christmas header.bg-emerald-600 #logoLink span:last-child::after {
+  background-color: #ef4444 !important;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+}
+
+/* Storyboard Cards: Hand-drawn dashed sketch borders + hard ink offset shadow */
+html.theme-christmas .bg-white,
+html.theme-christmas main section > div.bg-white,
+html.theme-christmas .dark\:bg-slate-800 {
+  background-color: var(--bc-card) !important;
+  border: 1.5px dashed var(--bc-line) !important;
+  box-shadow: var(--bc-shadow-md) !important;
+}
+
+html.theme-christmas .fixed.inset-0.bg-black\/50 > div {
+  background-color: var(--bc-card) !important;
+  border: 1.5px dashed rgba(245, 196, 81, 0.42) !important;
+  box-shadow: var(--bc-shadow-lg) !important;
+}
+
+/* Primary Action Buttons: Festive Crimson Storyboard with cream sketch outline */
+html.theme-christmas button.bg-emerald-600,
+html.theme-christmas .bg-emerald-600,
+html.theme-christmas #btnShareJoin,
+html.theme-christmas #btnShare,
+html.theme-christmas #btnExport,
+html.theme-christmas #btnQR {
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%) !important;
+  color: #fffaf0 !important;
+  border: 1.5px solid rgba(246, 239, 228, 0.6) !important;
+  box-shadow: var(--bc-shadow-primary) !important;
+}
+
+/* Keep Invite closed/paused rose & amber states intact */
+html.theme-christmas #btnShareJoin.bg-rose-50 {
+  background: linear-gradient(180deg, #9f1239 0%, #881337 100%) !important;
+  color: #fffaf0 !important;
+}
+html.theme-christmas #btnShareJoin.bg-amber-50 {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%) !important;
+  color: #fffaf0 !important;
+}
+
+/* Secondary Buttons: Pine Green Storyboard tint */
+html.theme-christmas .bg-emerald-50,
+html.theme-christmas .dark\:bg-emerald-900\/30 {
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: #86efac !important;
+  border: 1.5px dashed rgba(134, 239, 172, 0.38) !important;
+}
+html.theme-christmas .bg-emerald-50:hover,
+html.theme-christmas .dark\:bg-emerald-900\/30:hover {
+  background: rgba(34, 197, 94, 0.22) !important;
+}
+
+/* Closed Court button highlight */
+html.theme-christmas #btnCloseSession.bg-emerald-100 {
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+  color: #fffaf0 !important;
+  border: 1.5px solid rgba(246, 239, 228, 0.55) !important;
+  box-shadow: 2px 2px 0 rgba(245, 196, 81, 0.45) !important;
+}
+
+/* Inputs & Selects: Dark sketchbook fields */
+html.theme-christmas input[type="text"],
+html.theme-christmas input[type="number"],
+html.theme-christmas input[type="date"],
+html.theme-christmas input[type="time"],
+html.theme-christmas input[type="tel"],
+html.theme-christmas input[type="email"],
+html.theme-christmas select,
+html.theme-christmas textarea {
+  background-color: #11192a !important;
+  border: 1.5px solid rgba(246, 239, 228, 0.26) !important;
+  color: var(--bc-ink) !important;
+}
+
+/* Badges & Total Accent */
+html.theme-christmas .rounded-full.bg-emerald-100 {
+  background: #f5c451 !important;
+  color: #111827 !important;
+}
+html.theme-christmas #sumTotal,
+html.theme-christmas .text-emerald-600 {
+  color: #f5c451 !important;
+}
+
+html.theme-christmas #toast {
+  background-color: #141d30 !important;
+  color: #fffaf0 !important;
+  border: 1.5px dashed rgba(245, 196, 81, 0.65) !important;
+}
+
+/* CRITICAL: Protect PromptPay QR quiet zone (pure white, no sketch tint/border) */
+html.theme-christmas #paymentQRCanvas,
+html.theme-christmas #paymentQRImg,
+html.theme-christmas #bankQRImg {
+  background-color: #ffffff !important;
+  border-style: solid !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+
 

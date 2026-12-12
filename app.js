@@ -740,6 +740,15 @@ function showView(name, opts = {}) {
     }
   }
 
+  // ไอคอน BadCount มุมซ้ายบน: กดเปลี่ยนธีมได้เฉพาะ Admin เท่านั้น
+  const brandThemeBtn = $("btnBrandTheme");
+  if (brandThemeBtn) {
+    const admin = isAuthed();
+    brandThemeBtn.classList.toggle("is-admin-theme-btn", admin);
+    if (admin) brandThemeBtn.setAttribute("title", "เปลี่ยนธีม (Admin)");
+    else brandThemeBtn.removeAttribute("title");
+  }
+
   // Move install banner to the active view if appropriate
   const banner = $("installBanner");
   if (banner) {
@@ -7264,7 +7273,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "playerSettingsModal",
     "pauseMembersModal",
     "statsModal",
-    "auditLogModal"
+    "auditLogModal",
+    "themePickerModal"
   ];
 
   // เก็บลำดับ Modals ที่เปิดอยู่ (เพื่อใช้เวลา Hashเปลี่ยน หรือปิดตามลำดับ LIFO ในเคสอื่นๆ)
@@ -7376,5 +7386,90 @@ document.addEventListener("DOMContentLoaded", () => {
   } else {
     initModalObserver();
   }
+})();
+
+// ============================================================
+// 🎨 Global App Theme Manager (Admin-only via BadCount Icon)
+// เก็บค่าใน Firestore settings/theme → เปลี่ยนพร้อมกันทั้งก๊วน
+// ============================================================
+(function initGlobalAppTheme() {
+  const APP_THEME_KEY = "bc_app_theme";
+  const THEME_DOC_REF = doc(db, "settings", "theme");
+  let currentAppTheme = "default";
+
+  function syncThemePickerUI() {
+    document.querySelectorAll("#themePickerModal [data-pick-theme]").forEach((btn) => {
+      const val = btn.getAttribute("data-pick-theme");
+      btn.classList.toggle("is-active", val === currentAppTheme);
+    });
+  }
+
+  function applyAppTheme(themeName) {
+    const normalized = themeName === "christmas-storyboard" ? "christmas-storyboard" : "default";
+    currentAppTheme = normalized;
+    const isXmas = normalized === "christmas-storyboard";
+    document.documentElement.classList.toggle("theme-christmas", isXmas);
+    try { localStorage.setItem(APP_THEME_KEY, normalized); } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", isXmas ? "#111827" : "#b5f714");
+    syncThemePickerUI();
+  }
+
+  // Apply cached theme immediately
+  try {
+    applyAppTheme(localStorage.getItem(APP_THEME_KEY) || "default");
+  } catch (_) {}
+
+  // Subscribe to global theme setting in Firestore (realtime for all users)
+  try {
+    onSnapshot(THEME_DOC_REF, (snap) => {
+      const data = snap.exists() ? snap.data() : null;
+      applyAppTheme(data && data.theme ? data.theme : "default");
+    }, (err) => {
+      console.warn("[Theme] snapshot error:", err);
+    });
+  } catch (err) {
+    console.warn("[Theme] init error:", err);
+  }
+
+  // Brand icon click -> open Theme Picker ONLY for Admin
+  const brandBtn = $("btnBrandTheme");
+  const modal = $("themePickerModal");
+  const closeBtn = $("btnCloseThemePicker");
+
+  if (brandBtn) {
+    brandBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!isAuthed()) return;
+      syncThemePickerUI();
+      modal?.classList.remove("hidden");
+    });
+  }
+
+  closeBtn?.addEventListener("click", () => modal?.classList.add("hidden"));
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+
+  document.querySelectorAll("#themePickerModal [data-pick-theme]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!isAuthed()) return;
+      const nextTheme = btn.getAttribute("data-pick-theme") || "default";
+      const prevTheme = currentAppTheme;
+      applyAppTheme(nextTheme);
+      modal?.classList.add("hidden");
+      try {
+        await setDoc(THEME_DOC_REF, { theme: nextTheme, updatedAt: Date.now() }, { merge: true });
+        toast(nextTheme === "christmas-storyboard"
+          ? "🎄 เปิดธีม Christmas Storyboard ให้ทั้งก๊วนแล้ว"
+          : "🏸 กลับมาใช้ธีมปกติให้ทั้งก๊วนแล้ว");
+      } catch (err) {
+        console.error("[Theme] save error:", err);
+        applyAppTheme(prevTheme);
+        toast("❌ บันทึกธีมไม่สำเร็จ ลองใหม่อีกครั้ง");
+      }
+    });
+  });
 })();
 

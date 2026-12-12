@@ -26,6 +26,15 @@
   <!-- PWA: Manifest + Theme + Apple Touch Icon -->
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#b5f714" />
+  <script>
+    try {
+      if (localStorage.getItem("bc_app_theme") === "christmas-storyboard") {
+        document.documentElement.classList.add("theme-christmas");
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute("content", "#111827");
+      }
+    } catch (_) {}
+  </script>
   <link rel="apple-touch-icon" href="/icon.svg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -35,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.19.5">
+  <link rel="stylesheet" href="./premium.css?v=3.20.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -64,25 +73,92 @@
     </div>
   </div>
 
+  <!-- ===== CHRISTMAS STORYBOARD BACKDROP (Visual only, pointer-events: none) ===== -->
+  <div id="xmasBackdrop" class="xmas-backdrop hidden fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+    <!-- Hand-drawn storyboard stars & snow specks -->
+    <svg class="xmas-sketch-sky w-full h-full" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top-left hanging hand-drawn ornament -->
+      <g class="xmas-ornament" stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22">
+        <path d="M92 0 L92 64" stroke-dasharray="4 3"/>
+        <rect x="84" y="64" width="16" height="8" rx="2"/>
+        <circle cx="92" cy="96" r="24"/>
+        <path d="M70 92 Q92 104 114 92"/>
+        <path d="M72 103 Q92 113 112 103" stroke="#f5c451"/>
+        <path d="M88 83 L92 78 L96 83 L92 88 Z" stroke="#f5c451"/>
+      </g>
+      <!-- Top-right hanging hand-drawn star & pine sprig -->
+      <g class="xmas-ornament" stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22">
+        <path d="M1100 0 L1100 54" stroke-dasharray="4 3"/>
+        <path d="M1100 56 L1106 72 L1123 73 L1110 83 L1114 99 L1100 90 L1086 99 L1090 83 L1077 73 L1094 72 Z" stroke="#f5c451"/>
+        <path d="M1046 18 Q1074 30 1100 22 Q1126 32 1152 16" stroke="#4ade80"/>
+        <circle cx="1096" cy="24" r="3" fill="#ef4444" stroke="none"/>
+        <circle cx="1105" cy="26" r="2.5" fill="#ef4444" stroke="none"/>
+      </g>
+      <!-- Hand-drawn 4-point storyboard stars -->
+      <g stroke="#f5c451" stroke-width="1.4" stroke-linecap="round" opacity="0.24">
+        <path d="M240 120 L240 136 M232 128 L248 128"/>
+        <path d="M940 140 L940 156 M932 148 L948 148"/>
+        <path d="M180 420 L180 432 M174 426 L186 426"/>
+        <path d="M1030 390 L1030 404 M1023 397 L1037 397"/>
+        <path d="M620 96 L620 108 M614 102 L626 102"/>
+      </g>
+      <!-- Bottom-left hand-drawn storyboard pine trees -->
+      <g stroke="#f6efe4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
+        <path d="M68 885 L68 855 M32 855 L68 795 L104 855 Z M42 818 L68 770 L94 818 Z M50 785 L68 750 L86 785 Z"/>
+        <path d="M132 885 L132 864 M108 864 L132 824 L156 864 Z M115 838 L132 806 L149 838 Z"/>
+        <path d="M68 742 L70 747 L75 747 L71 750 L72 755 L68 752 L64 755 L65 750 L61 747 L66 747 Z" stroke="#f5c451"/>
+        <path d="M12 886 Q95 876 185 888" stroke-dasharray="6 4"/>
+      </g>
+      <!-- Bottom-right hand-drawn storyboard pine tree & gift box -->
+      <g stroke="#f6efe4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
+        <path d="M1120 885 L1120 852 M1080 852 L1120 788 L1160 852 Z M1090 812 L1120 762 L1150 812 Z M1100 778 L1120 742 L1140 778 Z"/>
+        <rect x="1028" y="852" width="34" height="32" rx="3" stroke="#ef4444"/>
+        <path d="M1045 852 L1045 884 M1028 866 L1062 866" stroke="#f5c451"/>
+        <path d="M1045 852 C1039 843, 1032 845, 1037 852 M1045 852 C1051 843, 1058 845, 1053 852" stroke="#f5c451"/>
+        <path d="M1010 886 Q1095 876 1188 888" stroke-dasharray="6 4"/>
+      </g>
+    </svg>
+    <!-- Gentle sketch snowflakes -->
+    <div class="xmas-snow-layer">
+      <span class="xmas-flake" style="left:8%;animation-duration:13s;animation-delay:0s;">❄</span>
+      <span class="xmas-flake" style="left:21%;animation-duration:17s;animation-delay:-4s;">✦</span>
+      <span class="xmas-flake" style="left:36%;animation-duration:15s;animation-delay:-8s;">❄</span>
+      <span class="xmas-flake" style="left:52%;animation-duration:19s;animation-delay:-2s;">·</span>
+      <span class="xmas-flake" style="left:67%;animation-duration:14s;animation-delay:-6s;">❄</span>
+      <span class="xmas-flake" style="left:81%;animation-duration:18s;animation-delay:-10s;">✦</span>
+      <span class="xmas-flake" style="left:92%;animation-duration:16s;animation-delay:-3s;">❄</span>
+    </div>
+  </div>
+
   <!-- HEADER -->
   <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40">
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-      <a id="logoLink" href="#/" class="flex items-center gap-2 font-bold text-lg">
-        <svg viewBox="0 0 100 100" class="w-7 h-7 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Racket Handle (Thick diagonal line) -->
-          <path d="M 22 78 L 38 62" stroke="var(--bc-primary)" stroke-width="9" stroke-linecap="round" fill="none" />
-          <!-- Racket Head (Solid Circle) -->
-          <circle cx="48" cy="52" r="18" fill="var(--bc-primary)" />
-          <!-- Shuttlecock (Abstract shape flying top-right) -->
-          <g transform="translate(68, 32) rotate(45)">
-            <!-- Cork base -->
-            <path d="M -6 8 A 6 6 0 0 1 6 8 Z" fill="var(--bc-primary)" />
-            <!-- Feathers -->
-            <path d="M -12 -12 L -6 4 L 6 4 L 12 -12 L 0 -6 Z" fill="var(--bc-primary)" />
-          </g>
-        </svg>
-        <span>BadCount</span>
-      </a>
+      <div class="flex items-center gap-2 font-bold text-lg">
+        <button id="btnBrandTheme" type="button" class="relative p-0 m-0 bg-transparent border-0 flex items-center justify-center shrink-0 focus:outline-none" aria-label="BadCount">
+          <svg viewBox="0 0 100 100" class="w-7 h-7 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Racket Handle (Thick diagonal line) -->
+            <path d="M 22 78 L 38 62" stroke="var(--bc-primary)" stroke-width="9" stroke-linecap="round" fill="none" />
+            <!-- Racket Head (Solid Circle) -->
+            <circle cx="48" cy="52" r="18" fill="var(--bc-primary)" />
+            <!-- Shuttlecock (Abstract shape flying top-right) -->
+            <g transform="translate(68, 32) rotate(45)">
+              <!-- Cork base -->
+              <path d="M -6 8 A 6 6 0 0 1 6 8 Z" fill="var(--bc-primary)" />
+              <!-- Feathers -->
+              <path d="M -12 -12 L -6 4 L 6 4 L 12 -12 L 0 -6 Z" fill="var(--bc-primary)" />
+            </g>
+          </svg>
+          <!-- Sketch Santa Hat (shown only in Christmas Storyboard theme) -->
+          <svg class="xmas-logo-hat hidden pointer-events-none" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M5 23 C8 11, 20 5, 31 12 C27 16, 25 20, 26 23 Z" fill="#dc2626" stroke="#f6efe4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M3 24 C10 21, 20 21, 28 24 C28 27, 25 28, 15 28 C6 28, 3 27, 3 24 Z" fill="#f6efe4" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/>
+            <circle cx="33" cy="13" r="3.4" fill="#f6efe4" stroke="#111827" stroke-width="1.3"/>
+          </svg>
+        </button>
+        <a id="logoLink" href="#/" class="flex items-center font-bold text-lg">
+          <span>BadCount</span>
+        </a>
+      </div>
       <div class="flex items-center gap-2">
         <button id="btnRefresh" class="p-1.5 rounded-md hover:bg-emerald-700 text-lg leading-none transition-colors" title="โหลดข้อมูลใหม่ (sync)">🔄</button>
         <button id="btnThemeToggle" class="p-1.5 rounded-md hover:bg-emerald-700 text-lg leading-none transition-colors" title="Toggle Theme">🌙</button>
@@ -94,7 +170,7 @@
     </div>
   </header>
 
-  <main class="max-w-3xl mx-auto px-4 py-6">
+  <main class="max-w-3xl mx-auto px-4 py-6 relative z-10">
 
     <!-- ===== HOME VIEW ===== -->
     <section id="view-home" class="view active">
@@ -1322,12 +1398,43 @@
     </div>
   </div>
 
+  <!-- ===== THEME PICKER MODAL (Admin Only) ===== -->
+  <div id="themePickerModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm p-6 relative border border-slate-100 dark:border-slate-700/50">
+      <div class="flex justify-between items-center mb-2">
+        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">🎨 ธีมของแอป (Admin)</h3>
+        <button id="btnCloseThemePicker" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+        เลือกธีมที่ต้องการ — มีผลกับสมาชิกทุกคนในก๊วนพร้อมกันทันที
+      </p>
+      <div class="space-y-2.5">
+        <button type="button" data-pick-theme="default" class="theme-option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-3 transition-all active:scale-[0.99]">
+          <span class="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center text-lg" style="background:#111317;border:1.5px solid #b5f714;">🏸</span>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm text-slate-800 dark:text-slate-100">Default (Neon Lime)</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">ธีมปกติของ BadCount</div>
+          </div>
+          <span class="theme-active-badge hidden text-[11px] font-bold px-2 py-0.5 rounded-full">ใช้งานอยู่</span>
+        </button>
+        <button type="button" data-pick-theme="christmas-storyboard" class="theme-option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-3 transition-all active:scale-[0.99]">
+          <span class="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center text-lg" style="background:#0f1522;border:1.5px dashed #f5c451;">🎄</span>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm text-slate-800 dark:text-slate-100">Christmas Storyboard</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">ลายเส้นสเก็ตช์ Dark Storyboard คริสต์มาส</div>
+          </div>
+          <span class="theme-active-badge hidden text-[11px] font-bold px-2 py-0.5 rounded-full">ใช้งานอยู่</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- App scripts -->
   <!-- QR Code GENERATE library (davidshimjs/qrcodejs) — exposes new QRCode(el, opts) -->
   <script src="./qrcode.min.js"></script>
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.19.5"></script>
+  <script type="module" src="./app.js?v=3.20.0"></script>
 </body>
 </html>
