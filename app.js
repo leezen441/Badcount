@@ -7471,5 +7471,32 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  // Interactive tap sparkle burst when Christmas Storyboard theme is active (visual only)
+  const SPARKLE_GLYPHS = ["❄", "✦", "❅", "✧"];
+  const SPARKLE_COLORS = ["#f5c451", "#fffaf0", "#86efac", "#fca5a5"];
+  document.addEventListener("pointerdown", (e) => {
+    if (!document.documentElement.classList.contains("theme-christmas")) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const target = e.target && e.target.closest ? e.target.closest("button, a") : null;
+    if (!target || target.disabled) return;
+    const x = e.clientX;
+    const y = e.clientY;
+    if (!x && !y) return;
+    for (let i = 0; i < 5; i++) {
+      const p = document.createElement("span");
+      p.className = "xmas-tap-sparkle";
+      p.textContent = SPARKLE_GLYPHS[i % SPARKLE_GLYPHS.length];
+      p.style.left = x + "px";
+      p.style.top = y + "px";
+      p.style.color = SPARKLE_COLORS[i % SPARKLE_COLORS.length];
+      const angle = (Math.PI * 2 * i) / 5 + (Math.random() * 0.5 - 0.25);
+      const dist = 18 + Math.random() * 18;
+      p.style.setProperty("--dx", `${Math.round(Math.cos(angle) * dist)}px`);
+      p.style.setProperty("--dy", `${Math.round(Math.sin(angle) * dist - 8)}px`);
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 680);
+    }
+  }, { passive: true });
 })();
 

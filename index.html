@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.20.0">
+  <link rel="stylesheet" href="./premium.css?v=3.20.1">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -73,65 +73,122 @@
     </div>
   </div>
 
-  <!-- ===== CHRISTMAS STORYBOARD BACKDROP (Visual only, pointer-events: none) ===== -->
+  <!-- ===== CHRISTMAS STORYBOARD BACKDROP & EFFECTS (Visual only, pointer-events: none) ===== -->
   <div id="xmasBackdrop" class="xmas-backdrop hidden fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
-    <!-- Hand-drawn storyboard stars & snow specks -->
-    <svg class="xmas-sketch-sky w-full h-full" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Top-left hanging hand-drawn ornament -->
-      <g class="xmas-ornament" stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22">
-        <path d="M92 0 L92 64" stroke-dasharray="4 3"/>
-        <rect x="84" y="64" width="16" height="8" rx="2"/>
-        <circle cx="92" cy="96" r="24"/>
-        <path d="M70 92 Q92 104 114 92"/>
-        <path d="M72 103 Q92 113 112 103" stroke="#f5c451"/>
-        <path d="M88 83 L92 78 L96 83 L92 88 Z" stroke="#f5c451"/>
-      </g>
-      <!-- Top-right hanging hand-drawn star & pine sprig -->
-      <g class="xmas-ornament" stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.22">
-        <path d="M1100 0 L1100 54" stroke-dasharray="4 3"/>
-        <path d="M1100 56 L1106 72 L1123 73 L1110 83 L1114 99 L1100 90 L1086 99 L1090 83 L1077 73 L1094 72 Z" stroke="#f5c451"/>
-        <path d="M1046 18 Q1074 30 1100 22 Q1126 32 1152 16" stroke="#4ade80"/>
-        <circle cx="1096" cy="24" r="3" fill="#ef4444" stroke="none"/>
-        <circle cx="1105" cy="26" r="2.5" fill="#ef4444" stroke="none"/>
-      </g>
-      <!-- Hand-drawn 4-point storyboard stars -->
-      <g stroke="#f5c451" stroke-width="1.4" stroke-linecap="round" opacity="0.24">
-        <path d="M240 120 L240 136 M232 128 L248 128"/>
-        <path d="M940 140 L940 156 M932 148 L948 148"/>
-        <path d="M180 420 L180 432 M174 426 L186 426"/>
-        <path d="M1030 390 L1030 404 M1023 397 L1037 397"/>
-        <path d="M620 96 L620 108 M614 102 L626 102"/>
-      </g>
-      <!-- Bottom-left hand-drawn storyboard pine trees -->
-      <g stroke="#f6efe4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
-        <path d="M68 885 L68 855 M32 855 L68 795 L104 855 Z M42 818 L68 770 L94 818 Z M50 785 L68 750 L86 785 Z"/>
-        <path d="M132 885 L132 864 M108 864 L132 824 L156 864 Z M115 838 L132 806 L149 838 Z"/>
-        <path d="M68 742 L70 747 L75 747 L71 750 L72 755 L68 752 L64 755 L65 750 L61 747 L66 747 Z" stroke="#f5c451"/>
-        <path d="M12 886 Q95 876 185 888" stroke-dasharray="6 4"/>
-      </g>
-      <!-- Bottom-right hand-drawn storyboard pine tree & gift box -->
-      <g stroke="#f6efe4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
-        <path d="M1120 885 L1120 852 M1080 852 L1120 788 L1160 852 Z M1090 812 L1120 762 L1150 812 Z M1100 778 L1120 742 L1140 778 Z"/>
-        <rect x="1028" y="852" width="34" height="32" rx="3" stroke="#ef4444"/>
-        <path d="M1045 852 L1045 884 M1028 866 L1062 866" stroke="#f5c451"/>
-        <path d="M1045 852 C1039 843, 1032 845, 1037 852 M1045 852 C1051 843, 1058 845, 1053 852" stroke="#f5c451"/>
-        <path d="M1010 886 Q1095 876 1188 888" stroke-dasharray="6 4"/>
+    <!-- Top-Left Swinging Sketch Bauble & Holly (anchored to viewport edge so mobile always sees it) -->
+    <svg class="xmas-corner-left fixed top-[52px] left-1 w-24 h-28 pointer-events-none" viewBox="0 0 110 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g class="xmas-sway" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Pine sprig -->
+        <path d="M4 12 Q26 24 54 14" stroke="#4ade80" stroke-width="2" opacity="0.65"/>
+        <path d="M12 16 L6 26 M22 18 L18 29 M34 18 L32 28 M44 16 L46 25" stroke="#4ade80" stroke-width="1.5" opacity="0.55"/>
+        <!-- Red holly berries -->
+        <circle cx="24" cy="18" r="3.2" fill="#ef4444" opacity="0.8"/>
+        <circle cx="30" cy="21" r="2.8" fill="#ef4444" opacity="0.8"/>
+        <circle cx="26" cy="24" r="2.6" fill="#dc2626" opacity="0.8"/>
+        <!-- Hanging sketch bauble -->
+        <path d="M38 18 L38 56" stroke="#f6efe4" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.5"/>
+        <rect x="31" y="56" width="14" height="7" rx="2" fill="#f5c451" stroke="#f6efe4" stroke-width="1.3" opacity="0.75"/>
+        <circle cx="38" cy="84" r="21" fill="rgba(220,38,38,0.22)" stroke="#f6efe4" stroke-width="1.8" opacity="0.65"/>
+        <path d="M19 80 Q38 92 57 80" stroke="#f5c451" stroke-width="1.5" opacity="0.75"/>
+        <path d="M21 90 Q38 100 55 90" stroke="#f6efe4" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.55"/>
+        <path d="M38 70 L40 75 L45 75 L41 78 L42 83 L38 80 L34 83 L35 78 L31 75 L36 75 Z" fill="#f5c451" opacity="0.7"/>
       </g>
     </svg>
-    <!-- Gentle sketch snowflakes -->
-    <div class="xmas-snow-layer">
-      <span class="xmas-flake" style="left:8%;animation-duration:13s;animation-delay:0s;">❄</span>
-      <span class="xmas-flake" style="left:21%;animation-duration:17s;animation-delay:-4s;">✦</span>
-      <span class="xmas-flake" style="left:36%;animation-duration:15s;animation-delay:-8s;">❄</span>
-      <span class="xmas-flake" style="left:52%;animation-duration:19s;animation-delay:-2s;">·</span>
-      <span class="xmas-flake" style="left:67%;animation-duration:14s;animation-delay:-6s;">❄</span>
-      <span class="xmas-flake" style="left:81%;animation-duration:18s;animation-delay:-10s;">✦</span>
-      <span class="xmas-flake" style="left:92%;animation-duration:16s;animation-delay:-3s;">❄</span>
-    </div>
+
+    <!-- Top-Right Swinging Sketch Star & Pine Bell (anchored to viewport edge) -->
+    <svg class="xmas-corner-right fixed top-[52px] right-1 w-24 h-28 pointer-events-none" viewBox="0 0 110 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g class="xmas-sway-alt" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Pine sprig -->
+        <path d="M106 12 Q82 24 54 14" stroke="#4ade80" stroke-width="2" opacity="0.65"/>
+        <path d="M96 16 L102 26 M86 18 L90 29 M74 18 L76 28 M64 16 L62 25" stroke="#4ade80" stroke-width="1.5" opacity="0.55"/>
+        <circle cx="84" cy="18" r="3" fill="#ef4444" opacity="0.8"/>
+        <circle cx="78" cy="21" r="2.6" fill="#ef4444" opacity="0.8"/>
+        <!-- Hanging sketch star -->
+        <path d="M72 18 L72 52" stroke="#f6efe4" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.5"/>
+        <path d="M72 54 L78 70 L95 71 L82 81 L86 97 L72 88 L58 97 L62 81 L49 71 L66 70 Z" fill="rgba(245,196,81,0.22)" stroke="#f5c451" stroke-width="1.8" opacity="0.75"/>
+        <!-- Little sparkle -->
+        <path d="M44 46 L44 56 M39 51 L49 51" stroke="#f6efe4" stroke-width="1.4" opacity="0.5"/>
+      </g>
+    </svg>
+
+    <!-- Bottom Storyboard Winter Forest & Snowy Hill (full width on mobile, never cropped!) -->
+    <svg class="xmas-bottom-scene fixed bottom-0 left-0 right-0 w-full h-32 pointer-events-none" viewBox="0 0 430 130" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Snowy hills (hand-drawn dashed ink) -->
+      <path d="M-10 112 Q95 88 215 106 Q335 122 440 96 L440 135 L-10 135 Z" fill="rgba(246,239,228,0.06)"/>
+      <path d="M-10 112 Q95 88 215 106 Q335 122 440 96" stroke="#f6efe4" stroke-width="1.6" stroke-dasharray="7 5" opacity="0.32"/>
+      <!-- Left Christmas Pine Trees -->
+      <g stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.34">
+        <path d="M36 112 L36 94 M14 94 L36 58 L58 94 Z M20 72 L36 44 L52 72 Z M26 54 L36 34 L46 54 Z" fill="rgba(34,197,94,0.12)"/>
+        <path d="M36 27 L38 31 L42 31 L39 34 L40 38 L36 35 L32 38 L33 34 L30 31 L34 31 Z" fill="#f5c451" stroke="#f5c451" stroke-width="1"/>
+        <circle cx="30" cy="64" r="2.2" fill="#ef4444" stroke="none"/>
+        <circle cx="42" cy="78" r="2.2" fill="#f5c451" stroke="none"/>
+        <circle cx="28" cy="86" r="2.2" fill="#f5c451" stroke="none"/>
+      </g>
+      <g stroke="#f6efe4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.24">
+        <path d="M78 110 L78 98 M62 98 L78 72 L94 98 Z M67 82 L78 62 L89 82 Z" fill="rgba(34,197,94,0.09)"/>
+      </g>
+      <!-- Right Christmas Tree + Gift Box -->
+      <g stroke="#f6efe4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.34">
+        <path d="M392 106 L392 88 M368 88 L392 50 L416 88 Z M374 66 L392 38 L410 66 Z M381 48 L392 28 L403 48 Z" fill="rgba(34,197,94,0.12)"/>
+        <path d="M392 21 L394 25 L398 25 L395 28 L396 32 L392 29 L388 32 L389 28 L386 25 L390 25 Z" fill="#f5c451" stroke="#f5c451" stroke-width="1"/>
+        <circle cx="386" cy="58" r="2.2" fill="#f5c451" stroke="none"/>
+        <circle cx="399" cy="72" r="2.2" fill="#ef4444" stroke="none"/>
+        <!-- Sketch gift box -->
+        <rect x="336" y="88" width="24" height="22" rx="2.5" fill="rgba(220,38,38,0.22)" stroke="#ef4444" stroke-width="1.5"/>
+        <path d="M348 88 L348 110 M336 98 L360 98" stroke="#f5c451" stroke-width="1.5"/>
+        <path d="M348 88 C343 81, 338 83, 342 88 M348 88 C353 81, 358 83, 354 88" stroke="#f5c451" stroke-width="1.4"/>
+      </g>
+      <!-- Little sketch snowman near center-left -->
+      <g stroke="#f6efe4" stroke-width="1.5" stroke-linecap="round" opacity="0.30">
+        <circle cx="122" cy="100" r="10" fill="rgba(246,239,228,0.08)"/>
+        <circle cx="122" cy="85" r="6.5" fill="rgba(246,239,228,0.10)"/>
+        <path d="M116 91 Q122 94 128 91" stroke="#ef4444" stroke-width="2.2"/>
+        <path d="M126 92 L129 97" stroke="#ef4444" stroke-width="2"/>
+        <path d="M122 85 L127 86" stroke="#f5c451" stroke-width="1.5"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Foreground gentle sketch snow (pointer-events: none, floats softly over cards without blocking taps) -->
+  <div id="xmasSnowOverlay" class="xmas-snow-overlay hidden fixed inset-0 pointer-events-none z-[35] overflow-hidden" aria-hidden="true">
+    <span class="xmas-flake xmas-flake-lg" style="left:4%;animation-duration:11s;animation-delay:0s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:11%;animation-duration:15s;animation-delay:-3s;">•</span>
+    <span class="xmas-flake" style="left:18%;animation-duration:13s;animation-delay:-7s;">❅</span>
+    <span class="xmas-flake xmas-flake-gold" style="left:25%;animation-duration:16s;animation-delay:-2s;">✦</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:31%;animation-duration:12s;animation-delay:-9s;">❄</span>
+    <span class="xmas-flake" style="left:39%;animation-duration:18s;animation-delay:-5s;">•</span>
+    <span class="xmas-flake xmas-flake-lg" style="left:46%;animation-duration:14s;animation-delay:-1s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:54%;animation-duration:17s;animation-delay:-11s;">❅</span>
+    <span class="xmas-flake xmas-flake-gold" style="left:61%;animation-duration:13s;animation-delay:-4s;">✦</span>
+    <span class="xmas-flake" style="left:68%;animation-duration:15s;animation-delay:-8s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:75%;animation-duration:12s;animation-delay:-6s;">•</span>
+    <span class="xmas-flake xmas-flake-lg" style="left:82%;animation-duration:16s;animation-delay:-10s;">❅</span>
+    <span class="xmas-flake" style="left:89%;animation-duration:14s;animation-delay:-2s;">❄</span>
+    <span class="xmas-flake xmas-flake-gold" style="left:95%;animation-duration:17s;animation-delay:-5s;">✦</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:15%;animation-duration:19s;animation-delay:-13s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:49%;animation-duration:20s;animation-delay:-15s;">•</span>
+    <span class="xmas-flake" style="left:78%;animation-duration:18s;animation-delay:-12s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:33%;animation-duration:21s;animation-delay:-14s;">❅</span>
   </div>
 
   <!-- HEADER -->
   <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40">
+    <!-- Hand-drawn Twinkling Fairy Lights Garland along bottom of header (Christmas theme only) -->
+    <svg class="xmas-header-lights hidden pointer-events-none" viewBox="0 0 420 22" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M0 3 Q35 14 70 3 Q105 14 140 3 Q175 14 210 3 Q245 14 280 3 Q315 14 350 3 Q385 14 420 3" stroke="#f6efe4" stroke-width="1.3" stroke-dasharray="4 2" opacity="0.55"/>
+      <circle class="xmas-bulb xmas-bulb-1" cx="18" cy="9" r="3.4" fill="#ef4444"/>
+      <circle class="xmas-bulb xmas-bulb-2" cx="52" cy="9" r="3.4" fill="#f5c451"/>
+      <circle class="xmas-bulb xmas-bulb-3" cx="88" cy="9" r="3.4" fill="#4ade80"/>
+      <circle class="xmas-bulb xmas-bulb-4" cx="122" cy="9" r="3.4" fill="#fffaf0"/>
+      <circle class="xmas-bulb xmas-bulb-1" cx="158" cy="9" r="3.4" fill="#ef4444"/>
+      <circle class="xmas-bulb xmas-bulb-2" cx="192" cy="9" r="3.4" fill="#f5c451"/>
+      <circle class="xmas-bulb xmas-bulb-3" cx="228" cy="9" r="3.4" fill="#4ade80"/>
+      <circle class="xmas-bulb xmas-bulb-4" cx="262" cy="9" r="3.4" fill="#fffaf0"/>
+      <circle class="xmas-bulb xmas-bulb-1" cx="298" cy="9" r="3.4" fill="#ef4444"/>
+      <circle class="xmas-bulb xmas-bulb-2" cx="332" cy="9" r="3.4" fill="#f5c451"/>
+      <circle class="xmas-bulb xmas-bulb-3" cx="368" cy="9" r="3.4" fill="#4ade80"/>
+      <circle class="xmas-bulb xmas-bulb-4" cx="402" cy="9" r="3.4" fill="#fffaf0"/>
+    </svg>
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2 font-bold text-lg">
         <button id="btnBrandTheme" type="button" class="relative p-0 m-0 bg-transparent border-0 flex items-center justify-center shrink-0 focus:outline-none" aria-label="BadCount">
@@ -1435,6 +1492,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.20.0"></script>
+  <script type="module" src="./app.js?v=3.20.1"></script>
 </body>
 </html>
