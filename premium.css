@@ -706,6 +706,8 @@ header.bg-emerald-600 button#btnBrandTheme.is-admin-theme-btn:active {
    ============================================================ */
 html.theme-christmas,
 html.theme-christmas.dark {
+  background-color: #160929 !important;
+  color-scheme: dark;
   --bc-primary:        #d946ef; /* Electric Neon Purple / Fuchsia-Violet */
   --bc-primary-hover:  #c026d3;
   --bc-primary-glow:   rgba(217, 70, 239, 0.48);

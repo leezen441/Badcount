@@ -7411,7 +7411,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.classList.toggle("theme-christmas", isXmas);
     try { localStorage.setItem(APP_THEME_KEY, normalized); } catch (_) {}
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", isXmas ? "#180a2e" : "#b5f714");
+    if (metaTheme) metaTheme.setAttribute("content", isXmas ? "#180a2e" : "#111317");
     syncThemePickerUI();
   }
 
