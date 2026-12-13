@@ -7411,7 +7411,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.classList.toggle("theme-christmas", isXmas);
     try { localStorage.setItem(APP_THEME_KEY, normalized); } catch (_) {}
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", isXmas ? "#111827" : "#b5f714");
+    if (metaTheme) metaTheme.setAttribute("content", isXmas ? "#180a2e" : "#b5f714");
     syncThemePickerUI();
   }
 
@@ -7462,7 +7462,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         await setDoc(THEME_DOC_REF, { theme: nextTheme, updatedAt: Date.now() }, { merge: true });
         toast(nextTheme === "christmas-storyboard"
-          ? "🎄 เปิดธีม Christmas Storyboard ให้ทั้งก๊วนแล้ว"
+          ? "🎄 เปิดธีม Christmas Neon Purple ให้ทั้งก๊วนแล้ว"
           : "🏸 กลับมาใช้ธีมปกติให้ทั้งก๊วนแล้ว");
       } catch (err) {
         console.error("[Theme] save error:", err);
@@ -7472,9 +7472,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Interactive tap sparkle burst when Christmas Storyboard theme is active (visual only)
+  // Interactive tap sparkle burst when Christmas theme is active (visual only)
   const SPARKLE_GLYPHS = ["❄", "✦", "❅", "✧"];
-  const SPARKLE_COLORS = ["#f5c451", "#fffaf0", "#86efac", "#fca5a5"];
+  const SPARKLE_COLORS = ["#e879f9", "#fde047", "#ffffff", "#c084fc"];
   document.addEventListener("pointerdown", (e) => {
     if (!document.documentElement.classList.contains("theme-christmas")) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
