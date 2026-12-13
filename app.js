@@ -3665,10 +3665,16 @@ const autoDraftBtn = $("btnAutoDraft");
 if (autoDraftBtn) {
   autoDraftBtn.addEventListener("click", () => {
     const allMembers = (currentSession && currentSession.members) || [];
-    // คนที่จ่ายเงินแล้ว หรือพักคิวอยู่ = ไม่อยู่ใน pool — ใช้เฉพาะคนที่ยังไม่จ่ายและไม่พักคิว
-    const eligibleMembers = allMembers.filter(m => !m.isPaid && !m.isPaused);
+    // กันคนที่กำลังเล่นอยู่ในคอร์ดที่ยังไม่กด Done ออกอัตโนมัติ (ยกเว้นเกมที่กำลังแก้ไข)
+    const activePlayerIds = new Set();
+    (currentSession.matches || []).forEach(m => {
+      if (m.finished || m.id === editingMatchId) return;
+      (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => activePlayerIds.add(pid));
+    });
+    // คนที่จ่ายเงินแล้ว พักคิวอยู่ หรือกำลังเล่นอยู่ในคอร์ดที่ยังไม่จบ = ไม่อยู่ใน pool
+    const eligibleMembers = allMembers.filter(m => !m.isPaid && !m.isPaused && !activePlayerIds.has(m.id));
     if (eligibleMembers.length < 4) {
-      return toast("ต้องมีสมาชิกที่พร้อมเล่น (ยังไม่จ่ายและไม่พักคิว) อย่างน้อย 4 คน");
+      return toast("ต้องมีสมาชิกที่ว่างพร้อมเล่น (ยังไม่จ่าย ไม่พักคิว และไม่อยู่ในเกมที่ยังไม่จบ) อย่างน้อย 4 คน");
     }
 
     try {
@@ -8236,13 +8242,13 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // หาผู้เล่นที่ว่าง (ไม่ pause และไม่อยู่ในเกมที่ยังไม่จบ)
+    // หาผู้เล่นที่ว่าง (ยังไม่จ่ายเงิน, ไม่ pause และไม่อยู่ในเกมที่ยังไม่จบ)
     const busyPlayerIds = new Set();
     matches.forEach(m => {
       if (m.finished) return;
       (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => busyPlayerIds.add(pid));
     });
-    const freeMembers = members.filter(m => !m.isPaused && !busyPlayerIds.has(m.id));
+    const freeMembers = members.filter(m => !m.isPaid && !m.isPaused && !busyPlayerIds.has(m.id));
     if (freeMembers.length < 4) {
       toast(`ผู้เล่นที่ว่างมีไม่ครบ 4 คน (ว่างอยู่ ${freeMembers.length} คน)`, 2600);
       return;
@@ -8296,6 +8302,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const courtsToFill = Math.min(freeCourts.length, Math.floor(rankedPool.length / 4));
     // คัดผู้เล่นที่จะได้ลงรอบนี้ก่อน แล้วนำทุกคนมาสลับคละข้ามสนาม (ไม่ล็อกกลุ่มตาม lastIdx)
     const selected = rankedPool.slice(0, courtsToFill * 4);
+    const selectedIdSet = new Set(selected.map(m => m.id));
+    // สร้างแผนที่คู่บัดดี้ (เฉพาะคู่ที่ทั้งสองคนอยู่ในรอบนี้)
+    const buddyOf = new Map();
+    selected.forEach(m => {
+      const bId = m.buddyId || members.find(x => x.buddyId === m.id)?.id || null;
+      if (bId && selectedIdSet.has(bId)) {
+        buddyOf.set(m.id, bId);
+        buddyOf.set(bId, m.id);
+      }
+    });
     const rankOf = (m) => SKILL_RANK[m.skill] || 3;
 
     const scoreFour = (a, b, c, d) => {
@@ -8307,12 +8323,25 @@ document.addEventListener("DOMContentLoaded", () => {
         pairKey(b.id, c.id), pairKey(b.id, d.id)
       ];
       let penalty = 0;
-      // 1. เลี่ยงคู่หูซ้ำแบบกำลังสอง (ยิ่งซ้ำเยอะ ยิ่งหักคะแนนหนัก)
-      const pAB = partnerCount.get(kAB) || 0;
-      const pCD = partnerCount.get(kCD) || 0;
+      // 0. เคารพคู่บัดดี้: ให้อยู่สนามเดียวกัน (+60 ถ้าถูกแยกคอร์ด) และอยู่ทีมเดียวกัน (+35 ถ้าอยู่คนละฝั่ง)
+      const fourIds = new Set([a.id, b.id, c.id, d.id]);
+      for (const p of [a, b, c, d]) {
+        const bId = buddyOf.get(p.id);
+        if (!bId) continue;
+        if (!fourIds.has(bId)) {
+          penalty += 60;
+        } else {
+          const sameTeam = (p.id === a.id && bId === b.id) || (p.id === b.id && bId === a.id)
+            || (p.id === c.id && bId === d.id) || (p.id === d.id && bId === c.id);
+          if (!sameTeam) penalty += 35;
+        }
+      }
+      // 1. เลี่ยงคู่หูซ้ำแบบกำลังสอง (ยิ่งซ้ำเยอะ ยิ่งหักคะแนนหนัก) — ยกเว้นคู่บัดดี้
+      const pAB = buddyOf.get(a.id) === b.id ? 0 : (partnerCount.get(kAB) || 0);
+      const pCD = buddyOf.get(c.id) === d.id ? 0 : (partnerCount.get(kCD) || 0);
       penalty += pAB * pAB * 22 + pCD * pCD * 22;
-      if (recentPartner.has(kAB)) penalty += 28;
-      if (recentPartner.has(kCD)) penalty += 28;
+      if (buddyOf.get(a.id) !== b.id && recentPartner.has(kAB)) penalty += 28;
+      if (buddyOf.get(c.id) !== d.id && recentPartner.has(kCD)) penalty += 28;
       // 2. เกลี่ยการเจอกันร่วมวงให้ทั่วถึงทุกคนแบบกำลังสอง (ลดโอกาสเกิด 1 เกม vs 4 เกม)
       for (const k of allKeys) {
         const tc = togetherCount.get(k) || 0;
