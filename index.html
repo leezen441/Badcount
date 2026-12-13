@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.24.9">
+  <link rel="stylesheet" href="./premium.css?v=3.25.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -203,6 +203,12 @@
           </button>
           <button id="btnGotoPersonalStatsHome" class="bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 font-bold py-3 rounded-xl border border-sky-200 dark:border-sky-800/50 flex items-center justify-center gap-2 transition-transform active:scale-95 text-sm">
             <span class="text-lg">📈</span> สถิติส่วนตัว
+          </button>
+          <button id="btnOpenClubSettings" type="button" class="bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 font-bold py-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 transition-transform active:scale-95 text-sm">
+            <span class="text-lg">⚙️</span> ตั้งค่าก๊วน
+          </button>
+          <button id="btnOpenQuickGuide" type="button" class="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold py-3 rounded-xl border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center gap-2 transition-transform active:scale-95 text-sm">
+            <span class="text-lg">📖</span> คู่มือเริ่มต้น
           </button>
         </div>
       </div>
@@ -1013,6 +1019,135 @@
   <!-- ===== TOAST ===== -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg opacity-0 transition-opacity pointer-events-none z-50 text-sm"></div>
 
+  <!-- ===== CLUB SETTINGS MODAL (ตั้งค่าพื้นฐานก๊วน + ล้างสลิปเก่า 30 วัน) ===== -->
+  <div id="clubSettingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-md w-full max-h-[88vh] overflow-y-auto shadow-xl border border-slate-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+          <span>⚙️</span>
+          <span>ตั้งค่าก๊วน (ซิงก์คลาวด์)</span>
+        </h3>
+        <button id="btnCloseClubSettings" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">ค่าเริ่มต้นเหล่านี้เก็บไว้บนคลาวด์ เปลี่ยนมือถือหรือเข้าเครื่องใหม่ก็ไม่หาย</p>
+
+      <div class="space-y-2.5 text-xs">
+        <label class="block">
+          <span class="font-semibold text-slate-600 dark:text-slate-400">ชื่อก๊วนเริ่มต้น</span>
+          <input id="csLocation" type="text" placeholder="เช่น Sunday Hey-Ha / ชื่อก๊วนของคุณ"
+            class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+        </label>
+
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ชื่อสนามแผนที่</span>
+            <input id="csMapName" type="text" placeholder="เช่น PuunPlus"
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ลิงก์ Google Maps</span>
+            <input id="csMapUrl" type="url" placeholder="https://maps.app.goo.gl/..."
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <label class="block col-span-7">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">PromptPay ID</span>
+            <input id="csPromptpayId" type="text" inputmode="numeric" placeholder="0812345678"
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block col-span-5">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ประเภท</span>
+            <select id="csPromptpayType" class="w-full mt-1 px-2 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900">
+              <option value="phone">เบอร์โทร</option>
+              <option value="id">บัตร ปชช.</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <label class="block col-span-6">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ค่าคอร์ดเริ่มต้น (฿)</span>
+            <input id="csCourtFee" type="number" min="0" step="any" placeholder="0"
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block col-span-6">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">วิธีคิดค่าคอร์ด</span>
+            <select id="csCourtFeeType" class="w-full mt-1 px-2 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900">
+              <option value="perPerson">คิดต่อคน</option>
+              <option value="total">หารเท่าทุกคน</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <label class="block col-span-4">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ค่าลูก/ลูก (฿)</span>
+            <input id="csShuttlePrice" type="number" min="0" step="any" placeholder="0"
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block col-span-4">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">ค่าอื่นๆ (฿)</span>
+            <input id="csOtherCost" type="number" min="0" step="any" placeholder="0"
+              class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block col-span-4">
+            <span class="font-semibold text-slate-600 dark:text-slate-400">คิดค่าอื่นๆ</span>
+            <select id="csOtherCostType" class="w-full mt-1 px-2 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900">
+              <option value="perPerson">ต่อคน</option>
+              <option value="total">หารเท่า</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex gap-2 mt-4">
+        <button id="btnCancelClubSettings" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Cancel</button>
+        <button id="btnSaveClubSettings" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform">บันทึกค่าก๊วน</button>
+      </div>
+
+      <!-- 🧹 PDPA / Storage Cleanup: ล้างรูปสลิปเก่ากว่า 30 วัน -->
+      <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">🧹 ประหยัดพื้นที่ & PDPA</span>
+          <span class="text-[10px] text-slate-400">ลบเฉพาะไฟล์รูป</span>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">ลบรูปสลิปโอนเงินของก๊วนที่เก่ากว่า 30 วัน (ยังเก็บยอดเงิน, สถานะจ่ายแล้ว และข้อมูล QR ไว้ครบ)</p>
+        <button id="btnPurgeOldSlips" type="button"
+          class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50 transition-transform active:scale-95">
+          🧹 ล้างรูปสลิปเก่ากว่า 30 วัน
+        </button>
+        <div id="purgeOldSlipsStatus" class="text-[11px] text-slate-400 mt-1.5 text-center hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== QUICK GUIDE MODAL (คู่มือเริ่มต้นเร็ว 3 หน้า) ===== -->
+  <div id="quickGuideModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-xl border border-slate-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <span id="quickGuideStepBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">หน้า 1 / 3</span>
+        <button id="btnCloseQuickGuide" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div id="quickGuideBody" class="min-h-[210px] flex flex-col justify-center"></div>
+
+      <div id="quickGuideDots" class="flex items-center justify-center gap-2 my-4"></div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnQuickGuidePrev" type="button"
+          class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+          ← ย้อนกลับ
+        </button>
+        <button id="btnQuickGuideNext" type="button"
+          class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform">
+          ถัดไป →
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== SESSION NAME MODAL ===== -->
   <div id="sessionNameModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-sm w-full shadow-xl border border-slate-100 dark:border-slate-700">
@@ -1586,6 +1721,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.24.9"></script>
+  <script type="module" src="./app.js?v=3.25.0"></script>
 </body>
 </html>

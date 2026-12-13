@@ -1132,18 +1132,26 @@ $("btnCreateSession").addEventListener("click", async () => {
     // Ensure global defaults are loaded before reading (มี QR ที่แชร์กันทั้งระบบ)
     if (!globalDefaultsLoaded) await loadGlobalDefaults();
 
-    // QR: ใช้ของ cloud ก่อน, fallback ไป localStorage ถ้า cloud ไม่มี
+    // ใช้ค่าเริ่มต้นจาก Cloud (Club Settings) ก่อน, fallback ไป localStorage ถ้ายังไม่ได้ตั้งบน Cloud
     const defaultBankQR = globalDefaults.bankQR || localStorage.getItem("defaultBankQR") || null;
-    const defaultLocation = localStorage.getItem("defaultLocation") !== null
-                              ? localStorage.getItem("defaultLocation")
-                              : "Sunday Hey-Ha / PuunPlus Sport Club";
-    const defaultMapUrl = localStorage.getItem("defaultMapUrl") || "";
-    const defaultMapName = localStorage.getItem("defaultMapName") || "";
-    const defaultCourtFee = parseFloat(localStorage.getItem("defaultCourtFee")) || 0;
-    const defaultCourtFeeType = localStorage.getItem("defaultCourtFeeType") || "perPerson";
-    const defaultShuttlePrice = parseFloat(localStorage.getItem("defaultShuttlePrice")) || 0;
-    const defaultOtherCost = parseFloat(localStorage.getItem("defaultOtherCost")) || 0;
-    const defaultOtherCostType = localStorage.getItem("defaultOtherCostType") || "perPerson";
+    const defaultLocation = (globalDefaults.defaultLocation !== undefined && globalDefaults.defaultLocation !== "")
+                              ? globalDefaults.defaultLocation
+                              : (localStorage.getItem("defaultLocation") !== null
+                                  ? localStorage.getItem("defaultLocation")
+                                  : "Sunday Hey-Ha / PuunPlus Sport Club");
+    const defaultMapUrl = globalDefaults.defaultMapUrl || localStorage.getItem("defaultMapUrl") || "";
+    const defaultMapName = globalDefaults.defaultMapName || localStorage.getItem("defaultMapName") || "";
+    const defaultCourtFee = (globalDefaults.defaultCourtFee !== undefined && globalDefaults.defaultCourtFee !== "")
+                              ? Number(globalDefaults.defaultCourtFee) || 0
+                              : (parseFloat(localStorage.getItem("defaultCourtFee")) || 0);
+    const defaultCourtFeeType = globalDefaults.defaultCourtFeeType || localStorage.getItem("defaultCourtFeeType") || "perPerson";
+    const defaultShuttlePrice = (globalDefaults.defaultShuttlePrice !== undefined && globalDefaults.defaultShuttlePrice !== "")
+                              ? Number(globalDefaults.defaultShuttlePrice) || 0
+                              : (parseFloat(localStorage.getItem("defaultShuttlePrice")) || 0);
+    const defaultOtherCost = (globalDefaults.defaultOtherCost !== undefined && globalDefaults.defaultOtherCost !== "")
+                              ? Number(globalDefaults.defaultOtherCost) || 0
+                              : (parseFloat(localStorage.getItem("defaultOtherCost")) || 0);
+    const defaultOtherCostType = globalDefaults.defaultOtherCostType || localStorage.getItem("defaultOtherCostType") || "perPerson";
     
     const newSession = {
       date: todayISO(),
@@ -8754,6 +8762,271 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       btn.disabled = false;
     }
+  });
+})();
+
+// ============================================================
+// v3.25.0 — CLUB SETTINGS (Cloud) + PURGE OLD SLIPS (30d) + 3-PAGE QUICK GUIDE
+// ============================================================
+(function initV325Features() {
+  // ---------- 1) ⚙️ Club Settings Modal (synced to Firestore settings/defaults) ----------
+  const csModal = $("clubSettingsModal");
+  const closeClubSettings = () => csModal?.classList.add("hidden");
+
+  $("btnOpenClubSettings")?.addEventListener("click", async () => {
+    if (!globalDefaultsLoaded) {
+      try { await loadGlobalDefaults(); } catch (_) {}
+    }
+    const g = globalDefaults || {};
+    if ($("csLocation")) $("csLocation").value = g.defaultLocation ?? localStorage.getItem("defaultLocation") ?? "";
+    if ($("csMapName")) $("csMapName").value = g.defaultMapName ?? localStorage.getItem("defaultMapName") ?? "";
+    if ($("csMapUrl")) $("csMapUrl").value = g.defaultMapUrl ?? localStorage.getItem("defaultMapUrl") ?? "";
+    if ($("csPromptpayId")) $("csPromptpayId").value = g.adminPromptpayId || "";
+    if ($("csPromptpayType")) $("csPromptpayType").value = g.adminPromptpayType === "id" ? "id" : "phone";
+    if ($("csCourtFee")) $("csCourtFee").value = g.defaultCourtFee ?? (localStorage.getItem("defaultCourtFee") || "");
+    if ($("csCourtFeeType")) $("csCourtFeeType").value = g.defaultCourtFeeType || localStorage.getItem("defaultCourtFeeType") || "perPerson";
+    if ($("csShuttlePrice")) $("csShuttlePrice").value = g.defaultShuttlePrice ?? (localStorage.getItem("defaultShuttlePrice") || "");
+    if ($("csOtherCost")) $("csOtherCost").value = g.defaultOtherCost ?? (localStorage.getItem("defaultOtherCost") || "");
+    if ($("csOtherCostType")) $("csOtherCostType").value = g.defaultOtherCostType || localStorage.getItem("defaultOtherCostType") || "perPerson";
+    $("purgeOldSlipsStatus")?.classList.add("hidden");
+    csModal?.classList.remove("hidden");
+  });
+
+  $("btnCloseClubSettings")?.addEventListener("click", closeClubSettings);
+  $("btnCancelClubSettings")?.addEventListener("click", closeClubSettings);
+  csModal?.addEventListener("click", (e) => {
+    if (e.target.id === "clubSettingsModal") closeClubSettings();
+  });
+
+  $("btnSaveClubSettings")?.addEventListener("click", async () => {
+    const btn = $("btnSaveClubSettings");
+    const defaultLocation = ($("csLocation")?.value || "").trim();
+    const defaultMapName = ($("csMapName")?.value || "").trim();
+    const defaultMapUrl = ($("csMapUrl")?.value || "").trim();
+    const adminPromptpayId = ($("csPromptpayId")?.value || "").replace(/\D/g, "");
+    const adminPromptpayType = $("csPromptpayType")?.value === "id" ? "id" : "phone";
+    const defaultCourtFee = parseFloat($("csCourtFee")?.value) || 0;
+    const defaultCourtFeeType = $("csCourtFeeType")?.value || "perPerson";
+    const defaultShuttlePrice = parseFloat($("csShuttlePrice")?.value) || 0;
+    const defaultOtherCost = parseFloat($("csOtherCost")?.value) || 0;
+    const defaultOtherCostType = $("csOtherCostType")?.value || "perPerson";
+
+    if (adminPromptpayId && adminPromptpayType === "phone" && adminPromptpayId.length !== 10) {
+      return toast("เบอร์ PromptPay ต้องมี 10 หลักครับ");
+    }
+    if (adminPromptpayId && adminPromptpayType === "id" && adminPromptpayId.length !== 13) {
+      return toast("เลขบัตรประชาชน PromptPay ต้องมี 13 หลักครับ");
+    }
+
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "กำลังบันทึก...";
+    try {
+      await saveGlobalDefaults({
+        defaultLocation,
+        defaultMapName,
+        defaultMapUrl,
+        adminPromptpayId,
+        adminPromptpayType,
+        defaultCourtFee,
+        defaultCourtFeeType,
+        defaultShuttlePrice,
+        defaultOtherCost,
+        defaultOtherCostType
+      });
+      // Sync localStorage & Home PromptPay inputs
+      localStorage.setItem("defaultLocation", defaultLocation);
+      localStorage.setItem("defaultMapName", defaultMapName);
+      localStorage.setItem("defaultMapUrl", defaultMapUrl);
+      localStorage.setItem("defaultCourtFee", String(defaultCourtFee));
+      localStorage.setItem("defaultCourtFeeType", defaultCourtFeeType);
+      localStorage.setItem("defaultShuttlePrice", String(defaultShuttlePrice));
+      localStorage.setItem("defaultOtherCost", String(defaultOtherCost));
+      localStorage.setItem("defaultOtherCostType", defaultOtherCostType);
+      if ($("fldAdminPromptpayId")) $("fldAdminPromptpayId").value = adminPromptpayId;
+      if ($("fldAdminPromptpayType")) $("fldAdminPromptpayType").value = adminPromptpayType;
+      closeClubSettings();
+      toast("✓ บันทึกค่าเริ่มต้นก๊วนลงคลาวด์แล้ว");
+    } catch (err) {
+      console.error("[ClubSettings] save failed:", err);
+      toast("บันทึกไม่สำเร็จ: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
+
+  // ---------- 2) 🧹 Purge Old Payment Slip Images (> 30 days) ----------
+  $("btnPurgeOldSlips")?.addEventListener("click", async () => {
+    const btn = $("btnPurgeOldSlips");
+    const statusEl = $("purgeOldSlipsStatus");
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⏳ กำลังตรวจสอบสลิปเก่า...";
+    if (statusEl) {
+      statusEl.textContent = "กำลังสแกนก๊วนที่เก่ากว่า 30 วัน...";
+      statusEl.classList.remove("hidden");
+    }
+
+    try {
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - 30);
+      const cutoffISO = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, "0")}-${String(cutoffDate.getDate()).padStart(2, "0")}`;
+
+      const snap = await getDocs(SESSIONS);
+      const targets = []; // { id, date, receiptCount, legacyCount, members }
+
+      for (const d of snap.docs) {
+        const s = d.data();
+        if (!s.date || s.date >= cutoffISO) continue;
+        const mems = s.members || [];
+        const hasReceiptFlag = mems.some(m => m && m.hasReceipt);
+        const legacyCount = mems.filter(m => m && m.slipImage).length;
+        let receiptCount = 0;
+        if (hasReceiptFlag) {
+          try {
+            const rSnap = await getDocs(collection(db, "sessions", d.id, "receipts"));
+            receiptCount = rSnap.size;
+          } catch (_) {}
+        }
+        if (receiptCount > 0 || legacyCount > 0) {
+          targets.push({ id: d.id, date: s.date, receiptCount, legacyCount, members: mems });
+        }
+      }
+
+      if (targets.length === 0) {
+        if (statusEl) statusEl.textContent = "✓ ไม่พบรูปสลิปเก่ากว่า 30 วันค้างอยู่ในระบบ";
+        toast("✓ ไม่มีรูปสลิปเก่ากว่า 30 วันค้างอยู่แล้ว");
+        return;
+      }
+
+      const totalImgs = targets.reduce((sum, t) => sum + t.receiptCount + t.legacyCount, 0);
+      if (!confirm(
+        `🧹 ล้างรูปสลิปเก่ากว่า 30 วัน?\n\n` +
+        `• พบทั้งหมด ${targets.length} ก๊วน (${totalImgs} รูป)\n` +
+        `• ลบเฉพาะไฟล์รูปสลิปเพื่อประหยัดพื้นที่ & ความปลอดภัย PDPA\n` +
+        `• ยอดเงิน, สถานะจ่ายแล้ว และข้อมูล QR ยังคงอยู่ครบ\n\n` +
+        `ยืนยันการล้างรูปสลิป?`
+      )) {
+        if (statusEl) statusEl.textContent = "ยกเลิกการล้างสลิปแล้ว";
+        return;
+      }
+
+      btn.textContent = "🧹 กำลังล้างรูปสลิป...";
+      for (const t of targets) {
+        if (t.receiptCount > 0) {
+          await deleteAllReceiptsForSession(t.id);
+        }
+        const cleanedMembers = t.members.map(m => {
+          if (!m) return m;
+          const { slipImage, ...rest } = m;
+          return { ...rest, hasReceipt: false };
+        });
+        await updateDoc(doc(db, "sessions", t.id), {
+          members: cleanedMembers,
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      if (statusEl) statusEl.textContent = `✓ ล้างรูปสลิปแล้ว ${totalImgs} รูป จาก ${targets.length} ก๊วน`;
+      toast(`✓ ล้างรูปสลิปเก่าแล้ว ${totalImgs} รูป (${targets.length} ก๊วน)`, 3500);
+    } catch (err) {
+      console.error("[PurgeSlips] error:", err);
+      if (statusEl) statusEl.textContent = "❌ เกิดข้อผิดพลาด: " + (err.message || err);
+      toast("ล้างสลิปไม่สำเร็จ: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
+
+  // ---------- 3) 📖 Quick Guide 3-Page Carousel ----------
+  const GUIDE_SLIDES = [
+    {
+      emoji: "🏸",
+      title: "1. เปิดก๊วน & ส่งลิงก์เชิญเพื่อน",
+      points: [
+        "กด <b>+ Open Court</b> (หรือ <b>สร้างกลุ่มอาทิตย์หน้า</b> เพื่อก๊อปปี้ตั้งค่าเดิม)",
+        "ใส่ชื่อก๊วน, สนาม, เวลา และลิงก์แผนที่ Google Maps (ตั้งค่าเริ่มต้นไว้ใน ⚙️ ตั้งค่าก๊วน ได้)",
+        "กด <b>✉️ Invite</b> ส่งลิงก์เข้ากลุ่ม LINE — เพื่อนกดลงชื่อเองได้เลย <b>ไม่ต้องโหลดแอป</b>"
+      ]
+    },
+    {
+      emoji: "🤖",
+      title: "2. จัดเกมแฟร์ & นับลูกอัตโนมัติ",
+      points: [
+        "กด <b>+ จัดเกมใหม่</b> (ทีละคอร์ด) หรือ <b>🤖 จัดทุกคอร์ด</b> (จัดพร้อมกันทุกคอร์ดว่าง ไม่ซ้ำวง/คู่หู)",
+        "กด <b>✓ Done</b> เมื่อเกมจบ เพื่อคืนคอร์ดและผู้เล่นกลับเข้าคิวอัตโนมัติ",
+        "แตะที่ชื่อสมาชิกเพื่อตั้ง <b>ระดับมือ / คู่ Buddy / ⏸️ พักคิว / 🏠 กลับก่อน</b> (กลับก่อนจะไม่ดึงลงเกมแต่ยังคิดเงินปกติ)"
+      ]
+    },
+    {
+      emoji: "💰",
+      title: "3. ปิดคอร์ด & เก็บเงินอัตโนมัติ",
+      points: [
+        "กด <b>✅ ปิด Court</b> เมื่อตีจบ — เพื่อนเปิดลิงก์เดิมจะเห็นยอดตัวเอง + <b>QR PromptPay ล็อกยอดเป๊ะ</b>",
+        "เพื่อนอัปโหลดสลิปแล้วระบบตรวจยอด + กันสลิปซ้ำ + ติ๊กจ่ายแล้วให้อัตโนมัติ",
+        "กด <b>🔔 ทวงเงิน</b>, <b>📥 Export</b> ส่งรูปบิลเข้ากลุ่ม หรือดู <b>🎁 BadCount Wrapped</b> สรุปสถิติทั้งปีได้ทันที!"
+      ]
+    }
+  ];
+
+  let guidePage = 0;
+  const guideModal = $("quickGuideModal");
+  const closeGuide = () => guideModal?.classList.add("hidden");
+
+  function renderQuickGuide() {
+    const slide = GUIDE_SLIDES[guidePage];
+    if (!slide) return;
+    if ($("quickGuideStepBadge")) $("quickGuideStepBadge").textContent = `หน้า ${guidePage + 1} / ${GUIDE_SLIDES.length}`;
+    if ($("quickGuideBody")) {
+      $("quickGuideBody").innerHTML = `
+        <div class="text-center mb-4">
+          <div class="text-5xl mb-2">${slide.emoji}</div>
+          <h3 class="text-lg font-extrabold text-slate-800 dark:text-slate-100">${slide.title}</h3>
+        </div>
+        <ul class="space-y-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          ${slide.points.map(pt => `<li class="flex items-start gap-2"><span class="text-emerald-500 font-bold shrink-0">✓</span><span>${pt}</span></li>`).join("")}
+        </ul>
+      `;
+    }
+    if ($("quickGuideDots")) {
+      $("quickGuideDots").innerHTML = GUIDE_SLIDES.map((_, i) => `
+        <button type="button" data-guide-dot="${i}" class="h-2 rounded-full transition-all ${i === guidePage ? "w-6 bg-emerald-500" : "w-2 bg-slate-300 dark:bg-slate-600"}"></button>
+      `).join("");
+      $("quickGuideDots").querySelectorAll("button[data-guide-dot]").forEach(b => {
+        b.addEventListener("click", () => {
+          guidePage = Number(b.dataset.guideDot) || 0;
+          renderQuickGuide();
+        });
+      });
+    }
+    const prevBtn = $("btnQuickGuidePrev");
+    const nextBtn = $("btnQuickGuideNext");
+    if (prevBtn) {
+      prevBtn.disabled = guidePage === 0;
+      prevBtn.classList.toggle("opacity-40", guidePage === 0);
+    }
+    if (nextBtn) {
+      nextBtn.textContent = guidePage === GUIDE_SLIDES.length - 1 ? "เริ่มใช้งานเลย! 🏸" : "ถัดไป →";
+    }
+  }
+
+  $("btnOpenQuickGuide")?.addEventListener("click", () => {
+    guidePage = 0;
+    renderQuickGuide();
+    guideModal?.classList.remove("hidden");
+  });
+  $("btnCloseQuickGuide")?.addEventListener("click", closeGuide);
+  guideModal?.addEventListener("click", (e) => {
+    if (e.target.id === "quickGuideModal") closeGuide();
+  });
+  $("btnQuickGuidePrev")?.addEventListener("click", () => {
+    if (guidePage > 0) { guidePage--; renderQuickGuide(); }
+  });
+  $("btnQuickGuideNext")?.addEventListener("click", () => {
+    if (guidePage < GUIDE_SLIDES.length - 1) { guidePage++; renderQuickGuide(); }
+    else closeGuide();
   });
 })();
 
