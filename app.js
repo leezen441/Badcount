@@ -8042,17 +8042,44 @@ document.addEventListener("DOMContentLoaded", () => {
   let wrappedAllSessions = null;
   let lastWrappedData = null;
 
+  let wrappedRankingsList = {};
+
+  function buildWrappedAliasMap(year) {
+    const aliasMap = new Map(); // lowerName -> { key, display }
+    const entries = Object.values(wrappedRankingsList || {});
+    if (!entries.length) return aliasMap;
+    // เลือกรายการของปีที่เลือก (ล่าสุดสุด) ก่อน ถ้าไม่มีค่อยใช้รายการล่าสุดที่มีอยู่
+    const yearMatches = entries.filter(r => String(r.year) === String(year));
+    const pool = (yearMatches.length ? yearMatches : entries)
+      .slice()
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const chosen = pool[0];
+    if (!chosen || !Array.isArray(chosen.players)) return aliasMap;
+
+    chosen.players.forEach(p => {
+      const names = (p && Array.isArray(p.names)) ? p.names.map(n => String(n || "").trim()).filter(Boolean) : [];
+      if (!names.length) return;
+      const display = rankShortestName(names);
+      const canonicalKey = "alias:" + display.toLowerCase();
+      names.forEach(n => {
+        aliasMap.set(n.toLowerCase(), { key: canonicalKey, display });
+      });
+    });
+    return aliasMap;
+  }
+
   function computeWrappedForYear(sessions, year) {
     const filtered = sessions.filter(s => String(s.date || "").startsWith(String(year)));
+    const aliasMap = buildWrappedAliasMap(year);
     let totalGames = 0;
     let totalShuttles = 0;
-    const playerMap = new Map(); // keyLower -> { name, sessions, games, cost }
+    const playerMap = new Map(); // canonicalKey -> { name, sessions, games, cost }
     const duoMap = new Map();    // "a|b" -> { names:[nA,nB], games }
 
     filtered.forEach(s => {
       const mems = s.members || [];
       const matches = s.matches || [];
-      const totals = calcSessionTotals(s);
+      const totals = calcTotals(s);
       totalGames += matches.length;
       totalShuttles += totals.totalShuttles;
 
@@ -8063,10 +8090,13 @@ document.addEventListener("DOMContentLoaded", () => {
       mems.forEach((m, idx) => {
         const rawName = (m.name || "").trim();
         if (!rawName) return;
-        const key = rawName.toLowerCase();
+        const lower = rawName.toLowerCase();
+        const mapped = aliasMap.get(lower);
+        const key = mapped ? mapped.key : lower;
+        const displayName = mapped ? mapped.display : rawName;
         idToKey.set(m.id, key);
-        idToName.set(m.id, rawName);
-        if (!playerMap.has(key)) playerMap.set(key, { name: rawName, sessions: 0, games: 0, cost: 0 });
+        idToName.set(m.id, displayName);
+        if (!playerMap.has(key)) playerMap.set(key, { name: displayName, sessions: 0, games: 0, cost: 0 });
         const rec = playerMap.get(key);
         if (!seenInSession.has(key)) {
           rec.sessions += 1;
@@ -8081,10 +8111,14 @@ document.addEventListener("DOMContentLoaded", () => {
           const key = idToKey.get(pid);
           if (key && playerMap.has(key)) playerMap.get(key).games += 1;
         });
-        // Count true team pairs (a1+a2 and b1+b2)
+        // Count true team pairs ([0,1] and [2,3] for modern m.players, or legacy a1+a2 / b1+b2)
         const pairs = [];
-        if (m.a1 && m.a2) pairs.push([m.a1, m.a2]);
-        if (m.b1 && m.b2) pairs.push([m.b1, m.b2]);
+        if (pids.length === 4) {
+          pairs.push([pids[0], pids[1]], [pids[2], pids[3]]);
+        } else {
+          if (m.a1 && m.a2) pairs.push([m.a1, m.a2]);
+          if (m.b1 && m.b2) pairs.push([m.b1, m.b2]);
+        }
         pairs.forEach(([p1, p2]) => {
           const k1 = idToKey.get(p1), k2 = idToKey.get(p2);
           if (!k1 || !k2 || k1 === k2) return;
@@ -8183,8 +8217,12 @@ document.addEventListener("DOMContentLoaded", () => {
     $("btnExportWrapped")?.classList.add("hidden");
 
     try {
-      const snap = await getDocs(SESSIONS);
+      const [snap, rankSnap] = await Promise.all([
+        getDocs(SESSIONS),
+        getDoc(RANKINGS_DOC).catch(() => null)
+      ]);
       wrappedAllSessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      wrappedRankingsList = (rankSnap && rankSnap.exists()) ? (rankSnap.data().list || {}) : {};
       const yearsSet = new Set();
       wrappedAllSessions.forEach(s => {
         const y = String(s.date || "").slice(0, 4);
