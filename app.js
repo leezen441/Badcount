@@ -1329,7 +1329,17 @@ function renderSession() {
   const setIfNotFocused = (el, val) => {
     if (el && document.activeElement !== el) el.value = val ?? "";
   };
-  setIfNotFocused($("fldLocation"), s.location);
+  const nameDisplay = $("sessionNameDisplay");
+  if (nameDisplay) {
+    const loc = (s.location || "").trim();
+    if (loc) {
+      nameDisplay.textContent = loc;
+      nameDisplay.className = "text-slate-900 dark:text-slate-100";
+    } else {
+      nameDisplay.textContent = "ชื่อสถานที่ / สนาม";
+      nameDisplay.className = "text-slate-400";
+    }
+  }
   setIfNotFocused($("fldDate"), s.date);
   const mapLabel = $("mapDisplayLabel");
   if (mapLabel) {
@@ -2716,10 +2726,33 @@ async function handleDocSizeError(patch) {
 }
 
 // Field listeners
-$("fldLocation").addEventListener("input", e => {
-  const loc = e.target.value;
+// ✏️ Session Name Popup Modal handlers (Done / Cancel)
+const openSessionNameModal = () => {
+  if (!currentSession) return;
+  if ($("fldSessionNameModal")) $("fldSessionNameModal").value = currentSession.location || "";
+  $("sessionNameModal")?.classList.remove("hidden");
+  setTimeout(() => {
+    const inp = $("fldSessionNameModal");
+    if (inp) { inp.focus(); inp.select(); }
+  }, 40);
+};
+const closeSessionNameModal = () => $("sessionNameModal")?.classList.add("hidden");
+const saveSessionNameModal = () => {
+  const loc = ($("fldSessionNameModal")?.value || "").trim();
   localStorage.setItem("defaultLocation", loc);
   saveSession({ location: loc });
+  closeSessionNameModal();
+  toast("✓ บันทึกชื่อก๊วนแล้ว");
+};
+$("btnOpenSessionNameModal")?.addEventListener("click", openSessionNameModal);
+$("btnCancelSessionNameModal")?.addEventListener("click", closeSessionNameModal);
+$("btnSaveSessionNameModal")?.addEventListener("click", saveSessionNameModal);
+$("sessionNameModal")?.addEventListener("click", e => {
+  if (e.target.id === "sessionNameModal") closeSessionNameModal();
+});
+$("fldSessionNameModal")?.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); saveSessionNameModal(); }
+  else if (e.key === "Escape") closeSessionNameModal();
 });
 $("fldDate").addEventListener("change", e => saveSession({ date: e.target.value }));
 // 📍 Map Link Popup Modal handlers
@@ -5792,6 +5825,10 @@ function renderSessionList(container, snap, isHome, isManager = false) {
     }
 
     // 3. วาดการ์ดแสดงผล
+    const mapText = (s.mapName || "").trim() || (s.mapUrl || "").trim();
+    const mapLine = mapText
+      ? `<div class="text-[11px] ${isClosed ? "text-emerald-700/80 dark:text-emerald-400/80" : "text-sky-600 dark:text-sky-400"} mt-0.5 truncate">📍 ${escapeHtml(mapText)}</div>`
+      : "";
     rows.push(`
       <div class="relative">
         <a href="#/${isManager ? 'm' : 'session'}/${d.id}" class="${cardClass}">
@@ -5799,6 +5836,7 @@ function renderSessionList(container, snap, isHome, isManager = false) {
             <div class="flex-1 min-w-0">
               <div class="font-semibold truncate ${isClosed ? "text-emerald-900 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}">${escapeHtml(s.location || "ก๊วน")}</div>
               <div class="text-xs ${isClosed ? "text-emerald-700/70 dark:text-emerald-400/70" : "text-slate-500 dark:text-slate-400"} mt-0.5">${formatDate(s.date)} · ${members.length} คน · ${totals.totalShuttles} ลูก</div>
+              ${mapLine}
               ${courtLine}
             </div>
             <div class="text-right flex flex-col items-end shrink-0">
