@@ -521,6 +521,19 @@ main { padding-top: 1.5rem; padding-bottom: 2rem; }
   transition: opacity 0.15s ease;
 }
 
+/* Court time inputs: hide internal clock icon so full HH:MM AM/PM fits on 1 single mobile line */
+input.court-time-input::-webkit-calendar-picker-indicator {
+  display: none !important;
+  -webkit-appearance: none;
+}
+input.court-time-input::-webkit-date-and-time-value {
+  text-align: center;
+}
+input.court-time-input {
+  text-align: center;
+  letter-spacing: -0.02em;
+}
+
 .dark input[type="date"]::-webkit-calendar-picker-indicator:hover,
 .dark input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
