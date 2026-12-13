@@ -1170,20 +1170,20 @@ html.big-text-mode #availablePlayers button[data-draft-id] {
   color: var(--bc-ink, #ffffff) !important;
 }
 
-/* Christmas Violet Theme: Crisp White "Done" text + Bold Violet Finished Card */
+/* Christmas Violet Theme: Crisp White "Done" text + Solid Opaque Violet Finished Card */
 html.theme-christmas .bc-match-done {
-  background: linear-gradient(135deg, rgba(64, 16, 122, 0.94) 0%, rgba(36, 10, 70, 0.95) 100%) !important;
-  border: 2px solid #b366ff !important;
+  background: linear-gradient(135deg, #6d00d9 0%, #4c0099 100%) !important;
+  border: 2px solid #c084fc !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 0 18px rgba(127, 0, 255, 0.45) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 6px 18px -4px rgba(127, 0, 255, 0.55) !important;
 }
 html.theme-christmas .bc-done-btn.is-done {
-  background: linear-gradient(135deg, #8b1aff 0%, #6800d6 100%) !important;
-  border: 1.5px solid rgba(233, 213, 255, 0.85) !important;
+  background: linear-gradient(135deg, #9933ff 0%, #7f00ff 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
   color: #ffffff !important;
   text-shadow: 0 1px 2px rgba(16, 4, 34, 0.65);
-  box-shadow: 0 0 12px rgba(127, 0, 255, 0.6) !important;
+  box-shadow: 0 0 12px rgba(127, 0, 255, 0.65) !important;
 }
 html.theme-christmas .bc-done-btn.is-pending {
   background: rgba(127, 0, 255, 0.26) !important;
