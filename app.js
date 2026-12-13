@@ -7625,7 +7625,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // รอให้ DOM โหลดเต็มที่แล้วเริ่มการผูกการสังเกตการณ์
   function initModalObserver() {
     const idSet = new Set(explicitModalIds);
-    document.querySelectorAll('[id$="Modal"]').forEach(el => {
+    document.querySelectorAll('div[id$="Modal"].fixed').forEach(el => {
       if (el.id) idSet.add(el.id);
     });
     idSet.forEach((id) => {
