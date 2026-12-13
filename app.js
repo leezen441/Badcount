@@ -4784,6 +4784,12 @@ async function setupJoinView(id) {
       const courtsListEl = $("joinCourtsList");
       const courts = (s.courts || []).filter(c => c.number || c.startTime || c.endTime);
       const sessionClosed = s.status === "closed";
+      const sharePublicLbl = $("btnShareJoinPublicLabel");
+      if (sharePublicLbl) {
+        sharePublicLbl.textContent = sessionClosed
+          ? "แชร์ลิงก์ค่าใช้จ่ายให้เพื่อน"
+          : "แชร์ลิงก์ชวนเพื่อนมาตีด้วยกัน";
+      }
       if (courtsSection && courtsListEl) {
         if (courts.length === 0 || sessionClosed) {
           courtsSection.classList.add("hidden");
