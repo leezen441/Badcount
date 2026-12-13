@@ -3838,7 +3838,7 @@ $("btnViewStats").addEventListener("click", () => {
             ? "bg-emerald-500 text-white"
             : count === 2
               ? "bg-emerald-300 text-emerald-900"
-              : "bg-slate-200 text-slate-700";
+              : "bg-slate-500 text-white";
           return `<span class="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-2.5 py-1 text-xs">
             <span class="text-slate-700 dark:text-slate-300">${escapeHtml(name)}</span>
             <span class="${badgeColor} text-[10px] font-bold rounded-full px-1.5 min-w-[18px] text-center">${count}</span>
@@ -8307,21 +8307,21 @@ document.addEventListener("DOMContentLoaded", () => {
         pairKey(b.id, c.id), pairKey(b.id, d.id)
       ];
       let penalty = 0;
-      // 1. เลี่ยงคู่หูซ้ำ (โดยเฉพาะคู่จากรอบล่าสุด)
-      penalty += (partnerCount.get(kAB) || 0) * 18 + (partnerCount.get(kCD) || 0) * 18;
+      // 1. เลี่ยงคู่หูซ้ำแบบกำลังสอง (ยิ่งซ้ำเยอะ ยิ่งหักคะแนนหนัก)
+      const pAB = partnerCount.get(kAB) || 0;
+      const pCD = partnerCount.get(kCD) || 0;
+      penalty += pAB * pAB * 22 + pCD * pCD * 22;
       if (recentPartner.has(kAB)) penalty += 28;
       if (recentPartner.has(kCD)) penalty += 28;
-      // 2. เลี่ยงลงวง 4 คนเดิมซ้ำข้ามรอบ
+      // 2. เกลี่ยการเจอกันร่วมวงให้ทั่วถึงทุกคนแบบกำลังสอง (ลดโอกาสเกิด 1 เกม vs 4 เกม)
       for (const k of allKeys) {
-        penalty += (togetherCount.get(k) || 0) * 6;
+        const tc = togetherCount.get(k) || 0;
+        penalty += tc * tc * 10;
         if (recentTogether.has(k)) penalty += 10;
       }
-      // 3. บาลานซ์ฝีมือระหว่างทีมแดง vs ทีมฟ้า
+      // 3. บาลานซ์ฝีมือระหว่างทีมแดง vs ทีมฟ้า (โดยไม่กั้นคนละระดับมือไม่ให้เจอกัน)
       const diff = Math.abs((rankOf(a) + rankOf(b)) - (rankOf(c) + rankOf(d)));
-      penalty += diff * 5;
-      // 4. กันฝีมือต่างกันสุดขั้วในสนามเดียวกันเล็กน้อย
-      const ranks = [rankOf(a), rankOf(b), rankOf(c), rankOf(d)];
-      penalty += (Math.max(...ranks) - Math.min(...ranks)) * 1.2;
+      penalty += diff * 4;
       return penalty;
     };
 
