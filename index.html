@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.25.0">
+  <link rel="stylesheet" href="./premium.css?v=3.25.1">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -213,47 +213,13 @@
         </div>
       </div>
 
-      <!-- ===== Admin PromptPay Settings (Dynamic QR สำหรับ Join View) ===== -->
-      <div class="mt-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-5 border border-slate-200 dark:border-slate-700">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">💸 PromptPay สำหรับรับเงิน</h3>
-          <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase">Dynamic QR</span>
-        </div>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">ใช้สร้าง QR ล็อกยอดเงินอัตโนมัติให้ผู้จ่ายในหน้า Join View</p>
-
-        <label class="block mb-2">
-          <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">เบอร์ / เลขบัตรประชาชน</span>
-          <input id="fldAdminPromptpayId" type="text" inputmode="numeric" placeholder="0812345678 หรือ 1234567890123"
-            class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-emerald-500 focus:outline-none bg-white dark:bg-slate-900 text-sm" />
-        </label>
-
-        <label class="block mb-3">
-          <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">ประเภท</span>
-          <select id="fldAdminPromptpayType" class="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:border-emerald-500 focus:outline-none bg-white dark:bg-slate-900 text-sm">
-            <option value="phone">📱 เบอร์โทรศัพท์ (10 หลัก)</option>
-            <option value="id">🆔 เลขบัตรประชาชน (13 หลัก)</option>
-          </select>
-        </label>
-
-        <div class="flex items-center gap-2">
-          <button id="btnSaveAdminPromptpay" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold py-2.5 rounded-lg transition-transform active:scale-95">
-            บันทึก
-          </button>
-          <span id="adminPromptpayStatus" class="text-[11px] text-slate-500 dark:text-slate-400"></span>
-        </div>
-      </div>
-
-      <button id="btnTestPromptPay" class="w-full mt-4 bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold py-3 rounded-xl border border-amber-200 dark:border-amber-800/50 flex items-center justify-center gap-2 text-sm">
-        🧪 ทดสอบ PromptPay QR
-      </button>
-
       <button id="btnAdminLogout" class="w-full mt-6 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 dark:text-slate-400 font-semibold py-4 rounded-2xl transition-colors text-sm">
         ออกจากระบบ Admin (Log off)
       </button>
     </section>
 
     <!-- ===== Test PromptPay Modal ===== -->
-    <div id="testPromptPayModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div id="testPromptPayModal" class="hidden fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
       <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl max-h-[90vh] overflow-y-auto">
         <div class="text-center mb-4">
           <span class="text-4xl">🧪</span>
@@ -1053,18 +1019,23 @@
 
         <div class="grid grid-cols-12 gap-2">
           <label class="block col-span-7">
-            <span class="font-semibold text-slate-600 dark:text-slate-400">PromptPay ID</span>
+            <span class="font-semibold text-slate-600 dark:text-slate-400">💸 PromptPay รับเงิน (Dynamic QR)</span>
             <input id="csPromptpayId" type="text" inputmode="numeric" placeholder="0812345678"
               class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
           </label>
           <label class="block col-span-5">
             <span class="font-semibold text-slate-600 dark:text-slate-400">ประเภท</span>
             <select id="csPromptpayType" class="w-full mt-1 px-2 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900">
-              <option value="phone">เบอร์โทร</option>
-              <option value="id">บัตร ปชช.</option>
+              <option value="phone">📱 เบอร์โทร (10 หลัก)</option>
+              <option value="id">🆔 บัตร ปชช. (13 หลัก)</option>
             </select>
           </label>
         </div>
+        <button id="btnTestPromptPay" type="button"
+          class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50 flex items-center justify-center gap-1.5 transition-transform active:scale-95">
+          <span>🧪</span>
+          <span>ทดสอบ PromptPay QR</span>
+        </button>
 
         <div class="grid grid-cols-12 gap-2">
           <label class="block col-span-6">
@@ -1721,6 +1692,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.25.0"></script>
+  <script type="module" src="./app.js?v=3.25.1"></script>
 </body>
 </html>
