@@ -1878,6 +1878,7 @@ function renderMembers() {
     const displayShuttles = (m.shuttlesUsed || 0) + matchShuttles;
     const isPaid = !!m.isPaid;
     const isPaused = !!m.isPaused;
+    const hasLeft = !!m.hasLeft;
     const priceColor = isPaid ? "text-emerald-500" : "text-rose-500";
     
     const leadingButton = isPaused ? `
@@ -1900,7 +1901,7 @@ function renderMembers() {
         <div class="flex-1 min-w-0 flex items-center justify-between gap-1 sm:gap-2">
           <div class="min-w-0 flex-1 flex flex-col gap-0.5 sm:gap-1">
             <div class="flex items-center gap-1.5 min-w-0">
-              <button data-act="edit-player" data-idx="${idx}" class="font-bold truncate text-left hover:text-emerald-600 transition-colors ${isPaid ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-800 dark:text-slate-100'}" title="${pStats[m.id].games > 0 ? `ตี ${pStats[m.id].games} เกม • ล่าสุด: ${pStats[m.id].lastPartners.map(pid => members.find(x => x.id === pid)?.name || '?').join(', ')}` : 'ยังไม่ได้ลงสนาม'} - คลิกเพื่อตั้งค่าระดับมือ/Buddy">
+              <button data-act="edit-player" data-idx="${idx}" class="font-bold truncate text-left hover:text-emerald-600 transition-colors ${isPaid ? 'text-slate-400 dark:text-slate-500 line-through' : (hasLeft ? 'text-slate-500 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100')}" title="${pStats[m.id].games > 0 ? `ตี ${pStats[m.id].games} เกม • ล่าสุด: ${pStats[m.id].lastPartners.map(pid => members.find(x => x.id === pid)?.name || '?').join(', ')}` : 'ยังไม่ได้ลงสนาม'} - คลิกเพื่อตั้งค่าระดับมือ/Buddy">
                 ${escapeHtml(m.name)}
               </button>
               ${pStats[m.id].games > 0
@@ -1910,6 +1911,7 @@ function renderMembers() {
             </div>
             
             <div class="flex flex-wrap items-center gap-1">
+              ${hasLeft ? `<span class="text-[9px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold rounded shrink-0" title="เลิกเล่นแล้ว / กลับก่อน (ยังคำนวณค่าใช้จ่ายตามปกติ)">🏠 กลับก่อน</span>` : ''}
               ${m.skill ? `<span class="text-[9px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 font-extrabold rounded shrink-0">${m.skill}</span>` : ''}
               ${(() => {
                 const buddy = m.buddyId 
@@ -3461,8 +3463,8 @@ function renderMatchDraft() {
   // คนที่จ่ายเงินแล้ว = "ออกจากก๊วน" → ไม่อยู่ใน pool ให้เลือกจัดเกมใหม่
   // (ประวัติเกมเก่ายังมีชื่ออยู่ ไม่กระทบ — เพราะอ่านจาก currentSession.matches โดยตรง)
   const available = allMembers.filter(m => !matchDraftPlayers.includes(m.id) && !m.isPaid);
-  const activeAvailable = available.filter(m => !m.isPaused);
-  const pausedAvailable = available.filter(m => m.isPaused);
+  const activeAvailable = available.filter(m => !m.isPaused && !m.hasLeft);
+  const pausedAvailable = available.filter(m => m.isPaused || m.hasLeft);
 
   if (available.length === 0) {
     availableDiv.innerHTML = `<div class="text-slate-400 text-sm py-2 w-full text-center">ไม่มีผู้เล่นเหลือ</div>`;
@@ -3538,7 +3540,7 @@ function renderMatchDraft() {
         const rested = matchesCount - 1 - lastIdx;
         if (rested === 0) {
           restHtml = `<span class="text-base" title="เพิ่งลงเกมที่แล้ว">🔥</span>`;
-        } else if (rested >= 2 && !m.isPaused && rested === maxActiveRested) {
+        } else if (rested >= 2 && !m.isPaused && !m.hasLeft && rested === maxActiveRested) {
           restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/50 whitespace-nowrap" title="นั่งรอนานที่สุด (${rested} เกม)">⏳ รอนานสุด·${rested}</span>`;
         } else if (rested >= 2) {
           restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 whitespace-nowrap" title="พักมา ${rested} เกม">⏳ รอ ${rested}</span>`;
@@ -3550,12 +3552,14 @@ function renderMatchDraft() {
         }
       }
 
-      // Rank badge — top 4 only, or pause icon for paused members
+      // Rank badge — top 4 only, or pause/left icon for inactive members
       const rankBadge = isTop
         ? `<span class="w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold bg-emerald-500 text-white flex-shrink-0">${rank}</span>`
-        : (m.isPaused
-            ? `<span class="w-6 h-6 flex items-center justify-center text-sm flex-shrink-0" title="พักคิวชั่วคราว">⏸️</span>`
-            : `<span class="w-6 h-6 flex-shrink-0"></span>`);
+        : (m.hasLeft
+            ? `<span class="w-6 h-6 flex items-center justify-center text-sm flex-shrink-0" title="กลับก่อน (เลิกเล่นแล้ว)">🏠</span>`
+            : (m.isPaused
+                ? `<span class="w-6 h-6 flex items-center justify-center text-sm flex-shrink-0" title="พักคิวชั่วคราว">⏸️</span>`
+                : `<span class="w-6 h-6 flex-shrink-0"></span>`));
 
       // Partner pills — แสดงเฉพาะคนที่เคยจับคู่กับคนที่ selected
       let partnerHtml = "";
@@ -3579,13 +3583,15 @@ function renderMatchDraft() {
 
       const rowClass = isTop
         ? "bg-emerald-50/50 dark:bg-emerald-900/10 border-l-4 border-emerald-500"
-        : (m.isPaused
-            ? "bg-amber-50/20 dark:bg-amber-950/10 border-l-4 border-amber-400/50 opacity-70"
-            : "bg-white dark:bg-slate-800 border-l-4 border-transparent");
+        : (m.hasLeft
+            ? "bg-slate-100/60 dark:bg-slate-900/40 border-l-4 border-slate-400/50 opacity-60"
+            : (m.isPaused
+                ? "bg-amber-50/20 dark:bg-amber-950/10 border-l-4 border-amber-400/50 opacity-70"
+                : "bg-white dark:bg-slate-800 border-l-4 border-transparent"));
 
       const nameClass = isTop
         ? "font-semibold text-slate-800 dark:text-slate-100"
-        : (m.isPaused
+        : ((m.isPaused || m.hasLeft)
             ? "font-medium text-slate-500 dark:text-slate-400"
             : "font-medium text-slate-700 dark:text-slate-300");
 
@@ -3752,10 +3758,10 @@ if (autoDraftBtn) {
       if (m.finished || m.id === editingMatchId) return;
       (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => activePlayerIds.add(pid));
     });
-    // คนที่จ่ายเงินแล้ว พักคิวอยู่ หรือกำลังเล่นอยู่ในคอร์ดที่ยังไม่จบ = ไม่อยู่ใน pool
-    const eligibleMembers = allMembers.filter(m => !m.isPaid && !m.isPaused && !activePlayerIds.has(m.id));
+    // คนที่จ่ายเงินแล้ว พักคิวอยู่ กลับก่อน หรือกำลังเล่นอยู่ในคอร์ดที่ยังไม่จบ = ไม่อยู่ใน pool
+    const eligibleMembers = allMembers.filter(m => !m.isPaid && !m.isPaused && !m.hasLeft && !activePlayerIds.has(m.id));
     if (eligibleMembers.length < 4) {
-      return toast("ต้องมีสมาชิกที่ว่างพร้อมเล่น (ยังไม่จ่าย ไม่พักคิว และไม่อยู่ในเกมที่ยังไม่จบ) อย่างน้อย 4 คน");
+      return toast("ต้องมีสมาชิกที่ว่างพร้อมเล่น (ยังไม่จ่าย ไม่พักคิว ไม่กลับก่อน และไม่อยู่ในเกมที่ยังไม่จบ) อย่างน้อย 4 คน");
     }
 
     try {
@@ -6763,9 +6769,10 @@ function openPlayerSettingsModal(idx, isAdminView) {
     fldManualFee.value = (m.manualFee !== undefined && m.manualFee !== null) ? m.manualFee : "";
   }
 
-  // Pause toggle — เฉพาะฝั่งแอดมิน (หน้าลงชื่อของสมาชิกไม่ให้ปลดพักคิวเอง)
+  // Pause & Left Early toggles — เฉพาะฝั่งแอดมิน (หน้าลงชื่อของสมาชิกไม่ให้ปลดเอง)
   $("playerModalPauseSection")?.classList.toggle("hidden", !isAdminView);
   updatePlayerPauseUI(!!m.isPaused);
+  updatePlayerLeftUI(!!m.hasLeft);
 
   // Render current values
   updateModalSkillUI();
@@ -6776,14 +6783,27 @@ function openPlayerSettingsModal(idx, isAdminView) {
 // ปุ่มพักคิวใน pop-up ผู้เล่น — สีเหลืองอำพันเหมือนแถวสมาชิกที่พักคิว
 const PAUSE_ON_CLASSES = ["bg-amber-50", "dark:bg-amber-950/40", "border-amber-300", "dark:border-amber-800/60", "text-amber-700", "dark:text-amber-300"];
 const PAUSE_OFF_CLASSES = ["bg-white", "dark:bg-slate-900", "border-slate-200", "dark:border-slate-700", "text-slate-700", "dark:text-slate-300"];
+const LEFT_ON_CLASSES = ["bg-slate-200", "dark:bg-slate-700", "border-slate-400", "dark:border-slate-500", "text-slate-900", "dark:text-white"];
+const LEFT_OFF_CLASSES = ["bg-white", "dark:bg-slate-900", "border-slate-200", "dark:border-slate-700", "text-slate-700", "dark:text-slate-300"];
+
 function updatePlayerPauseUI(paused) {
   const btn = $("btnPlayerPauseToggle");
   if (!btn) return;
   btn.classList.remove(...PAUSE_ON_CLASSES, ...PAUSE_OFF_CLASSES);
   btn.classList.add(...(paused ? PAUSE_ON_CLASSES : PAUSE_OFF_CLASSES));
   $("playerPauseIcon").textContent = paused ? "▶️" : "⏸️";
-  $("playerPauseLabel").textContent = paused ? "พักคิวอยู่ — กดเพื่อกลับเข้าคิว" : "พักคิว";
-  $("playerPauseHint").textContent = paused ? "" : "ไม่ดึงไปจัดเกมชั่วคราว";
+  $("playerPauseLabel").textContent = paused ? "พักคิวอยู่" : "พักคิว";
+  $("playerPauseHint").textContent = paused ? "แตะเพื่อกลับเข้าคิว" : "พักชั่วคราว";
+}
+
+function updatePlayerLeftUI(hasLeft) {
+  const btn = $("btnPlayerLeftToggle");
+  if (!btn) return;
+  btn.classList.remove(...LEFT_ON_CLASSES, ...LEFT_OFF_CLASSES);
+  btn.classList.add(...(hasLeft ? LEFT_ON_CLASSES : LEFT_OFF_CLASSES));
+  $("playerLeftIcon").textContent = hasLeft ? "↩️" : "🏠";
+  $("playerLeftLabel").textContent = hasLeft ? "กลับก่อนแล้ว" : "กลับก่อน";
+  $("playerLeftHint").textContent = hasLeft ? "แตะเพื่อกลับมาเล่น" : "เลิกเล่น · ยังคิดเงิน";
 }
 
 $("btnPlayerPauseToggle")?.addEventListener("click", () => {
@@ -6792,9 +6812,22 @@ $("btnPlayerPauseToggle")?.addEventListener("click", () => {
   const m = members[editingPlayerIdx];
   if (!m) return;
   const paused = !m.isPaused;
-  saveMembers(arr => arr.map(x => x.id === m.id ? { ...x, isPaused: paused } : x));
+  saveMembers(arr => arr.map(x => x.id === m.id ? { ...x, isPaused: paused, hasLeft: paused ? false : !!x.hasLeft } : x));
   updatePlayerPauseUI(paused);
+  if (paused) updatePlayerLeftUI(false);
   toast(paused ? `⏸️ พักคิว ${m.name} แล้ว` : `พาคุณ ${m.name} กลับเข้าคิวเรียบร้อย 🏸`);
+});
+
+$("btnPlayerLeftToggle")?.addEventListener("click", () => {
+  if (editingPlayerIdx === null || !editingPlayerIsAdmin) return;
+  const members = [...(currentSession?.members || [])];
+  const m = members[editingPlayerIdx];
+  if (!m) return;
+  const left = !m.hasLeft;
+  saveMembers(arr => arr.map(x => x.id === m.id ? { ...x, hasLeft: left, isPaused: left ? false : !!x.isPaused } : x));
+  updatePlayerLeftUI(left);
+  if (left) updatePlayerPauseUI(false);
+  toast(left ? `🏠 ${m.name} กลับก่อนแล้ว (ไม่ดึงลงเกม · ยังคิดเงินปกติ)` : `พาคุณ ${m.name} กลับมาเล่นต่อเรียบร้อย 🏸`);
 });
 
 $("btnSavePlayerSettings")?.addEventListener("click", async () => {
@@ -8331,13 +8364,13 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // หาผู้เล่นที่ว่าง (ยังไม่จ่ายเงิน, ไม่ pause และไม่อยู่ในเกมที่ยังไม่จบ)
+    // หาผู้เล่นที่ว่าง (ยังไม่จ่ายเงิน, ไม่ pause, ไม่กลับก่อน และไม่อยู่ในเกมที่ยังไม่จบ)
     const busyPlayerIds = new Set();
     matches.forEach(m => {
       if (m.finished) return;
       (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => busyPlayerIds.add(pid));
     });
-    const freeMembers = members.filter(m => !m.isPaid && !m.isPaused && !busyPlayerIds.has(m.id));
+    const freeMembers = members.filter(m => !m.isPaid && !m.isPaused && !m.hasLeft && !busyPlayerIds.has(m.id));
     if (freeMembers.length < 4) {
       toast(`ผู้เล่นที่ว่างมีไม่ครบ 4 คน (ว่างอยู่ ${freeMembers.length} คน)`, 2600);
       return;

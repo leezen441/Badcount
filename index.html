@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.23.6">
+  <link rel="stylesheet" href="./premium.css?v=3.24.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -1329,16 +1329,26 @@
         <button id="btnClosePlayerSettings" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
       </div>
 
-      <!-- Pause Section (admin only) — กดแล้วพัก/ปลดพักคิวทันที -->
+      <!-- Pause & Left Early Section (admin only) — กดแล้วพักคิว หรือ ทำเครื่องหมายกลับก่อนทันที -->
       <div id="playerModalPauseSection" class="mb-5 hidden">
-        <button id="btnPlayerPauseToggle" type="button"
-          class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border font-bold text-sm transition-colors active:scale-95">
-          <span class="flex items-center gap-2">
-            <span id="playerPauseIcon">⏸️</span>
-            <span id="playerPauseLabel">พักคิว</span>
-          </span>
-          <span id="playerPauseHint" class="text-[11px] font-medium opacity-80">ไม่ดึงไปจัดเกมชั่วคราว</span>
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnPlayerPauseToggle" type="button"
+            class="flex flex-col items-center justify-center gap-0.5 px-3 py-2.5 rounded-xl border font-bold text-xs transition-colors active:scale-95">
+            <span class="flex items-center gap-1.5">
+              <span id="playerPauseIcon">⏸️</span>
+              <span id="playerPauseLabel">พักคิว</span>
+            </span>
+            <span id="playerPauseHint" class="text-[10px] font-medium opacity-75">พักชั่วคราว</span>
+          </button>
+          <button id="btnPlayerLeftToggle" type="button"
+            class="flex flex-col items-center justify-center gap-0.5 px-3 py-2.5 rounded-xl border font-bold text-xs transition-colors active:scale-95">
+            <span class="flex items-center gap-1.5">
+              <span id="playerLeftIcon">🏠</span>
+              <span id="playerLeftLabel">กลับก่อน</span>
+            </span>
+            <span id="playerLeftHint" class="text-[10px] font-medium opacity-75">เลิกเล่น · ยังคิดเงิน</span>
+          </button>
+        </div>
       </div>
 
       <!-- Skill Section (only shown if isAdvanceMode) -->
@@ -1576,6 +1586,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.23.6"></script>
+  <script type="module" src="./app.js?v=3.24.0"></script>
 </body>
 </html>
