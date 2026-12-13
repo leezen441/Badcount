@@ -1213,31 +1213,125 @@ $("btnLineNotify")?.addEventListener("click", async () => {
   }
 });
 
-// ---------- "ก๊วนอาทิตย์หน้า" — Clone จากก๊วนล่าสุด ----------
+// ---------- "สร้างกลุ่มรอบถัดไป" — Clone จากก๊วนล่าสุดตามวันตีประจำใน Club Settings ----------
+const THAI_DAY_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
-// หาวันอาทิตย์ที่ใกล้ถึงที่สุด (ถ้าวันนี้คือวันอาทิตย์ ใช้วันนี้)
-function getNextSundayISO() {
-  const now = new Date();
-  const day = now.getDay(); // 0=อาทิตย์, 1=จันทร์, ..., 6=เสาร์
-  const daysUntilSunday = day === 0 ? 0 : (7 - day);
-  const sunday = new Date(now);
-  sunday.setDate(now.getDate() + daysUntilSunday);
-  // ใช้ local date (ไม่ใช่ UTC) เพื่อให้ตรงกับเขตเวลาไทย
-  const yyyy = sunday.getFullYear();
-  const mm = String(sunday.getMonth() + 1).padStart(2, "0");
-  const dd = String(sunday.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+function formatLocalISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+function getConfiguredRecurringDays() {
+  if (Array.isArray(globalDefaults?.recurringDays)) {
+    return globalDefaults.recurringDays.map(Number).filter(n => n >= 0 && n <= 6);
+  }
+  return [0]; // ค่าเริ่มต้น = วันอาทิตย์ (เข้ากับของเดิม 100%)
+}
+
+function computeUpcomingRecurringDates(daysArr, existingDatesSet, lastDateISO, count) {
+  const results = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  if (!daysArr || daysArr.length === 0) {
+    // ไม่ได้ติ๊กวันไหนเลย → +7 วันจากก๊วนล่าสุด (หรือวันนี้ +7) และข้ามวันที่มีอยู่แล้ว
+    let base = lastDateISO ? new Date(lastDateISO + "T00:00:00") : new Date(today);
+    if (isNaN(base.getTime())) base = new Date(today);
+    for (let step = 1; step <= 20 && results.length < count; step++) {
+      const cand = new Date(base);
+      cand.setDate(base.getDate() + step * 7);
+      const iso = formatLocalISO(cand);
+      if (!existingDatesSet.has(iso)) results.push(iso);
+    }
+    return results;
+  }
+
+  const daySet = new Set(daysArr);
+  for (let offset = 0; offset <= 60 && results.length < count; offset++) {
+    const cand = new Date(today);
+    cand.setDate(today.getDate() + offset);
+    if (!daySet.has(cand.getDay())) continue;
+    const iso = formatLocalISO(cand);
+    if (!existingDatesSet.has(iso)) results.push(iso);
+  }
+  return results;
+}
+
+async function cloneSessionToDate(last, targetISO) {
+  const newSession = {
+    date: targetISO,
+    location: last.location || globalDefaults.defaultLocation || "",
+    mapUrl: last.mapUrl || globalDefaults.defaultMapUrl || localStorage.getItem("defaultMapUrl") || "",
+    mapName: last.mapName || globalDefaults.defaultMapName || localStorage.getItem("defaultMapName") || "",
+    courtFee: last.courtFee || 0,
+    courtFeeType: last.courtFeeType || "perPerson",
+    shuttlePrice: last.shuttlePrice || 0,
+    otherCost: last.otherCost || 0,
+    otherCostType: last.otherCostType || "perPerson",
+    courts: (last.courts || []).map(c => ({
+      id: uid(),
+      number: c.number || "",
+      startTime: c.startTime || "",
+      endTime: c.endTime || ""
+    })),
+    bankQR: last.bankQR || null,
+    simpleShuttleCount: !!last.simpleShuttleCount,
+    members: [],
+    matches: [],
+    status: "open",
+    registrationClosed: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+  const baseSlug = dateToSlug(targetISO);
+  const slug = await findAvailableSessionSlug(baseSlug);
+  await setDoc(doc(db, "sessions", slug), newSession);
+  return slug;
+}
+
+let __recurringPickerCtx = null;
+const closeRecurringPicker = () => $("recurringPickerModal")?.classList.add("hidden");
+$("btnCloseRecurringPicker")?.addEventListener("click", closeRecurringPicker);
+$("btnCancelRecurringPicker")?.addEventListener("click", closeRecurringPicker);
+$("recurringPickerModal")?.addEventListener("click", e => {
+  if (e.target.id === "recurringPickerModal") closeRecurringPicker();
+});
+
+$("btnCreateAllUpcomingWeek")?.addEventListener("click", async () => {
+  if (!__recurringPickerCtx) return;
+  const { last, dates } = __recurringPickerCtx;
+  if (!dates.length) return;
+  const btn = $("btnCreateAllUpcomingWeek");
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "⏳ กำลังสร้างทั้งหมด...";
+  try {
+    let firstSlug = null;
+    for (const iso of dates) {
+      const slug = await cloneSessionToDate(last, iso);
+      if (!firstSlug) firstSlug = slug;
+    }
+    closeRecurringPicker();
+    toast(`สร้างล่วงหน้าครบ ${dates.length} รอบแล้ว 🎉`, 3200);
+    if (firstSlug) location.hash = `#/session/${firstSlug}`;
+  } catch (err) {
+    alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+});
 
 $("btnCreateRecurring").addEventListener("click", async () => {
   const btn = $("btnCreateRecurring");
   const originalHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = `<span>⏳</span> <span>กำลังสร้าง...</span>`;
+  btn.innerHTML = `<span>⏳</span> <span>กำลังตรวจสอบ...</span>`;
 
   try {
-    // ดึงก๊วนล่าสุด 1 อัน
-    const q = query(SESSIONS, orderBy("createdAt", "desc"), limit(1));
+    if (!globalDefaultsLoaded) await loadGlobalDefaults();
+
+    // ดึงก๊วนล่าสุด 30 อัน เพื่อใช้ทั้งเป็นต้นแบบและกันสร้างซ้ำวันเดิม
+    const q = query(SESSIONS, orderBy("createdAt", "desc"), limit(30));
     const snap = await getDocs(q);
 
     if (snap.empty) {
@@ -1246,41 +1340,70 @@ $("btnCreateRecurring").addEventListener("click", async () => {
     }
 
     const last = snap.docs[0].data();
-    const nextSunday = getNextSundayISO();
+    const existingDates = new Set();
+    snap.docs.forEach(d => {
+      const dt = d.data()?.date;
+      if (dt) existingDates.add(dt);
+    });
 
-    // Copy ทุกอย่างยกเว้น members, matches, status, isPaid
-    // - regenerate court IDs เพื่อความสะอาด
-    const newSession = {
-      date: nextSunday,
-      location: last.location || "",
-      mapUrl: last.mapUrl || localStorage.getItem("defaultMapUrl") || "",
-      mapName: last.mapName || localStorage.getItem("defaultMapName") || "",
-      courtFee: last.courtFee || 0,
-      courtFeeType: last.courtFeeType || "perPerson",
-      shuttlePrice: last.shuttlePrice || 0,
-      otherCost: last.otherCost || 0,
-      otherCostType: last.otherCostType || "perPerson",
-      courts: (last.courts || []).map(c => ({
-        id: uid(),
-        number: c.number || "",
-        startTime: c.startTime || "",
-        endTime: c.endTime || ""
-      })),
-      bankQR: last.bankQR || null,
-      members: [],   // ❌ ไม่ copy
-      matches: [],   // ❌ ไม่ copy
-      status: "open",
-      registrationClosed: false,   // เริ่มต้นด้วย เปิดรับสมาชิก
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    };
+    const recDays = getConfiguredRecurringDays();
 
-    // ใช้ DDMMYY เป็น doc ID — ถ้าซ้ำในวันเดียวกัน append -2, -3
-    const baseSlug = dateToSlug(newSession.date);
-    const slug = await findAvailableSessionSlug(baseSlug);
-    await setDoc(doc(db, "sessions", slug), newSession);
-    toast(`สร้างก๊วน ${formatDate(nextSunday)} แล้ว 🎉`, 3000);
-    location.hash = `#/session/${slug}`;
+    // กรณีตั้งไว้ 0 หรือ 1 วัน → สร้างรอบถัดไปทันทีใน 1 คลิกเหมือนเดิม
+    if (recDays.length <= 1) {
+      const [nextISO] = computeUpcomingRecurringDates(recDays, existingDates, last.date, 1);
+      if (!nextISO) {
+        toast("ไม่พบวันถัดไปที่ว่าง กรุณาตรวจสอบตั้งค่าวันตีประจำ");
+        return;
+      }
+      const slug = await cloneSessionToDate(last, nextISO);
+      toast(`สร้างก๊วน ${formatDate(nextISO)} แล้ว 🎉`, 3000);
+      location.hash = `#/session/${slug}`;
+      return;
+    }
+
+    // กรณีตั้งไว้หลายวัน (เช่น จ/พ/ศ/อา) → เปิด Popup ให้จิ้มเลือกวัน หรือสร้างล่วงหน้าทั้งสัปดาห์
+    const count = Math.min(Math.max(recDays.length, 3), 5);
+    const dates = computeUpcomingRecurringDates(recDays, existingDates, last.date, count);
+    if (dates.length === 0) {
+      toast("สร้างครบทุกวันล่วงหน้าไปแล้ว");
+      return;
+    }
+
+    __recurringPickerCtx = { last, dates };
+    const listEl = $("recurringPickerList");
+    if (listEl) {
+      listEl.innerHTML = dates.map(iso => {
+        const dObj = new Date(iso + "T00:00:00");
+        const dayLbl = THAI_DAY_SHORT[dObj.getDay()] || "";
+        return `
+          <button type="button" data-pick-rec-date="${iso}"
+            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 border border-slate-200 dark:border-slate-700 text-left transition-colors active:scale-95">
+            <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${dayLbl} ${formatDate(iso)}</span>
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">+ สร้าง →</span>
+          </button>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("button[data-pick-rec-date]").forEach(itemBtn => {
+        itemBtn.addEventListener("click", async () => {
+          const iso = itemBtn.dataset.pickRecDate;
+          itemBtn.disabled = true;
+          itemBtn.innerHTML = `<span class="text-xs text-slate-400">⏳ กำลังสร้าง...</span>`;
+          try {
+            const slug = await cloneSessionToDate(last, iso);
+            closeRecurringPicker();
+            toast(`สร้างก๊วน ${formatDate(iso)} แล้ว 🎉`, 3000);
+            location.hash = `#/session/${slug}`;
+          } catch (err) {
+            alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+            closeRecurringPicker();
+          }
+        });
+      });
+    }
+    const allBtn = $("btnCreateAllUpcomingWeek");
+    if (allBtn) allBtn.textContent = `⚡ สร้างล่วงหน้าทั้งหมด (${dates.length} รอบ)`;
+    $("recurringPickerModal")?.classList.remove("hidden");
   } catch (err) {
     alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
   } finally {
@@ -8772,6 +8895,26 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---------- 1) ⚙️ Club Settings Modal (synced to Firestore settings/defaults) ----------
   const csModal = $("clubSettingsModal");
   const closeClubSettings = () => csModal?.classList.add("hidden");
+  let csSelectedDays = new Set([0]);
+
+  function renderCsRecurringDays() {
+    $("csRecurringDays")?.querySelectorAll("button[data-rec-day]").forEach(btn => {
+      const d = Number(btn.dataset.recDay);
+      const active = csSelectedDays.has(d);
+      btn.className = active
+        ? "py-2 rounded-lg text-xs font-extrabold border transition-colors bg-emerald-600 text-white border-emerald-500 shadow-sm"
+        : "py-2 rounded-lg text-xs font-bold border transition-colors bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700";
+    });
+  }
+
+  $("csRecurringDays")?.querySelectorAll("button[data-rec-day]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const d = Number(btn.dataset.recDay);
+      if (csSelectedDays.has(d)) csSelectedDays.delete(d);
+      else csSelectedDays.add(d);
+      renderCsRecurringDays();
+    });
+  });
 
   $("btnOpenClubSettings")?.addEventListener("click", async () => {
     if (!globalDefaultsLoaded) {
@@ -8788,6 +8931,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("csShuttlePrice")) $("csShuttlePrice").value = g.defaultShuttlePrice ?? (localStorage.getItem("defaultShuttlePrice") || "");
     if ($("csOtherCost")) $("csOtherCost").value = g.defaultOtherCost ?? (localStorage.getItem("defaultOtherCost") || "");
     if ($("csOtherCostType")) $("csOtherCostType").value = g.defaultOtherCostType || localStorage.getItem("defaultOtherCostType") || "perPerson";
+    csSelectedDays = new Set(getConfiguredRecurringDays());
+    renderCsRecurringDays();
     $("purgeOldSlipsStatus")?.classList.add("hidden");
     csModal?.classList.remove("hidden");
   });
@@ -8832,7 +8977,8 @@ document.addEventListener("DOMContentLoaded", () => {
         defaultCourtFeeType,
         defaultShuttlePrice,
         defaultOtherCost,
-        defaultOtherCostType
+        defaultOtherCostType,
+        recurringDays: Array.from(csSelectedDays).sort((a, b) => a - b)
       });
       // Sync localStorage & Home PromptPay inputs
       localStorage.setItem("defaultLocation", defaultLocation);

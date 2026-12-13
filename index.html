@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.25.1">
+  <link rel="stylesheet" href="./premium.css?v=3.26.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -168,7 +168,7 @@
         <button id="btnCreateRecurring"
           class="w-full mt-3 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-800/50 text-emerald-800 dark:text-emerald-300 font-semibold py-3 rounded-xl border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center gap-2 text-sm">
           <span class="text-base">🔄</span>
-          <span>สร้างกลุ่มอาทิตย์หน้า (Copy กลุ่มล่าสุด)</span>
+          <span id="btnCreateRecurringLabel">สร้างกลุ่มรอบถัดไป (Copy กลุ่มล่าสุด)</span>
         </button>
       </div>
 
@@ -1071,6 +1071,21 @@
             </select>
           </label>
         </div>
+
+        <!-- 📅 วันตีประจำของก๊วน (Multi-day Recurring Schedule) -->
+        <div class="pt-1">
+          <span class="font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">📅 วันตีประจำของก๊วน (เลือกได้หลายวัน)</span>
+          <div id="csRecurringDays" class="grid grid-cols-7 gap-1">
+            <button type="button" data-rec-day="0" class="py-2 rounded-lg text-xs font-bold border transition-colors">อา</button>
+            <button type="button" data-rec-day="1" class="py-2 rounded-lg text-xs font-bold border transition-colors">จ</button>
+            <button type="button" data-rec-day="2" class="py-2 rounded-lg text-xs font-bold border transition-colors">อ</button>
+            <button type="button" data-rec-day="3" class="py-2 rounded-lg text-xs font-bold border transition-colors">พ</button>
+            <button type="button" data-rec-day="4" class="py-2 rounded-lg text-xs font-bold border transition-colors">พฤ</button>
+            <button type="button" data-rec-day="5" class="py-2 rounded-lg text-xs font-bold border transition-colors">ศ</button>
+            <button type="button" data-rec-day="6" class="py-2 rounded-lg text-xs font-bold border transition-colors">ส</button>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">ใช้กับปุ่ม "สร้างกลุ่มรอบถัดไป" (ถ้าไม่เลือก = +7 วันจากก๊วนล่าสุด)</p>
+        </div>
       </div>
 
       <div class="flex gap-2 mt-4">
@@ -1116,6 +1131,29 @@
           ถัดไป →
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== RECURRING SESSION PICKER MODAL (เลือกรอบถัดไปสำหรับก๊วนหลายวัน) ===== -->
+  <div id="recurringPickerModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-sm w-full shadow-xl border border-slate-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+          <span>🔄</span>
+          <span>สร้างกลุ่มรอบถัดไป</span>
+        </h3>
+        <button id="btnCloseRecurringPicker" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">เลือกวันที่ต้องการสร้าง (ก๊อปปี้สนาม/ราคา/แผนที่จากก๊วนล่าสุด)</p>
+      <div id="recurringPickerList" class="space-y-2 mb-3"></div>
+      <button id="btnCreateAllUpcomingWeek" type="button"
+        class="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform mb-2">
+        ⚡ สร้างล่วงหน้าทั้งหมดในรายการนี้
+      </button>
+      <button id="btnCancelRecurringPicker" type="button"
+        class="w-full py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+        Cancel
+      </button>
     </div>
   </div>
 
@@ -1692,6 +1730,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.25.1"></script>
+  <script type="module" src="./app.js?v=3.26.0"></script>
 </body>
 </html>
