@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.21.0">
+  <link rel="stylesheet" href="./premium.css?v=3.22.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -793,7 +793,10 @@
     <section id="view-personal-stats" class="view">
       <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-5 mb-4">
         <h2 class="text-xl font-bold mb-4">📈 สถิติผู้เล่น (Personal Stats)</h2>
-        <button id="btnGotoRankings" class="w-full mb-4 py-3 rounded-xl font-bold text-sm border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">🏆 จัดอันดับผู้ใช้จ่ายสูงสุด</button>
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <button id="btnGotoRankings" class="py-3 px-2 rounded-xl font-bold text-xs sm:text-sm border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">🏆 อันดับยอดจ่าย</button>
+          <button id="btnOpenWrapped" class="py-3 px-2 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">🎁 Wrapped ประจำปี</button>
+        </div>
         
         <div class="flex flex-col gap-3 mb-4">
           <div class="relative">
@@ -839,6 +842,12 @@
               <div id="psTotalCost" class="text-2xl font-bold text-emerald-600">0 ฿</div>
             </div>
           </div>
+
+          <button id="btnExportPersonalStats" type="button"
+            class="w-full mt-4 py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center justify-center gap-2 transition-transform active:scale-95">
+            <span>📷</span>
+            <span>บันทึกรูปการ์ดสถิติ (แชร์อวดเพื่อน)</span>
+          </button>
           
           <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
             <h4 class="font-bold text-sm text-slate-600 dark:text-slate-400 mb-3">ประวัติการเล่นล่าสุด</h4>
@@ -1411,12 +1420,33 @@
     </div>
   </div>
 
+  <!-- ===== BADCOUNT WRAPPED MODAL (สรุปทั้งปีของก๊วน) ===== -->
+  <div id="wrappedModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-5 relative border border-slate-100 dark:border-slate-700/50">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">🎁 BadCount Wrapped</h3>
+        <button id="btnCloseWrapped" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <span class="text-xs text-slate-500 dark:text-slate-400">สรุปสถิติทั้งปีของก๊วน</span>
+        <select id="fldWrappedYear" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"></select>
+      </div>
+      <div id="wrappedContent" class="space-y-3">
+        <p class="text-slate-400 text-center py-8 text-sm">กำลังคำนวณสถิติทั้งปี...</p>
+      </div>
+      <button id="btnExportWrapped" type="button" class="hidden w-full mt-4 py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center justify-center gap-2 transition-transform active:scale-95">
+        <span>📷</span>
+        <span>บันทึกรูป Wrapped แชร์เข้ากลุ่ม</span>
+      </button>
+    </div>
+  </div>
+
   <!-- App scripts -->
   <!-- QR Code GENERATE library (davidshimjs/qrcodejs) — exposes new QRCode(el, opts) -->
   <script src="./qrcode.min.js"></script>
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.21.0"></script>
+  <script type="module" src="./app.js?v=3.22.0"></script>
 </body>
 </html>

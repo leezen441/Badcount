@@ -3417,26 +3417,34 @@ function renderMatchDraft() {
     const rankMap = new Map();
     topPicks.forEach((m, idx) => rankMap.set(m.id, idx + 1));
 
+    // คำนวณจำนวนเกมที่รอนานสุดในกลุ่ม active เพื่อติดป้าย "รอนานสุด" (Wait-Time Tag)
+    const maxActiveRested = activeAvailable.reduce((mx, p) => {
+      const li = lastMatchIndex[p.id];
+      const r = li === -1 ? matchesCount : (matchesCount - 1 - li);
+      return r > mx ? r : mx;
+    }, 0);
+
     const renderRow = (m) => {
       const isTop = rankMap.has(m.id);
       const rank = rankMap.get(m.id) || null;
       const games = gamesPlayed[m.id];
       const lastIdx = lastMatchIndex[m.id];
 
-      // Rest calculation
+      // Rest / Wait-Time Tag calculation
       let restHtml;
       if (matchesCount === 0) {
         restHtml = `<span class="text-slate-300 text-sm">—</span>`;
       } else if (lastIdx === -1) {
         // ยังไม่เคยลงเลย — พักมานานกว่าทุกคน
-        restHtml = `<span class="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-            <span class="text-base">🪑</span>
-            <span class="font-medium text-slate-700 dark:text-slate-300 tabular-nums">${matchesCount}</span>
-          </span>`;
+        restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-400/35 whitespace-nowrap" title="ยังไม่เคยลงสนามในก๊วนนี้">⏳ รอ ${matchesCount}</span>`;
       } else {
         const rested = matchesCount - 1 - lastIdx;
         if (rested === 0) {
           restHtml = `<span class="text-base" title="เพิ่งลงเกมที่แล้ว">🔥</span>`;
+        } else if (rested >= 2 && !m.isPaused && rested === maxActiveRested) {
+          restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/50 whitespace-nowrap" title="นั่งรอนานที่สุด (${rested} เกม)">⏳ รอนานสุด·${rested}</span>`;
+        } else if (rested >= 2) {
+          restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 whitespace-nowrap" title="พักมา ${rested} เกม">⏳ รอ ${rested}</span>`;
         } else {
           restHtml = `<span class="flex items-center gap-1 text-slate-500 dark:text-slate-400" title="พักมา ${rested} เกม">
               <span class="text-base">🪑</span>
@@ -6182,6 +6190,16 @@ async function loadPersonalStatsData(playerName, filterType) {
     else if (filterType === 'year') periodLabel = `ปี ${currYear}`;
     $("psPeriod").textContent = `ข้อมูล: ${periodLabel}`;
 
+    // Save latest stats snapshot for Shareable Personal Stats Card export
+    window.__bcLastPersonalStats = {
+      name: $("psName")?.textContent || playerName,
+      periodLabel,
+      sessionsCount,
+      gamesPlayed,
+      shuttlesUsed,
+      totalCost
+    };
+
   } catch (err) {
     console.error(err);
     $("psPeriod").textContent = "เกิดข้อผิดพลาดในการโหลดข้อมูล";
@@ -7334,7 +7352,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "pauseMembersModal",
     "statsModal",
     "auditLogModal",
-    "themePickerModal"
+    "themePickerModal",
+    "wrappedModal"
   ];
 
   // เก็บลำดับ Modals ที่เปิดอยู่ (เพื่อใช้เวลา Hashเปลี่ยน หรือปิดตามลำดับ LIFO ในเคสอื่นๆ)
@@ -7667,5 +7686,447 @@ document.addEventListener("DOMContentLoaded", () => {
       lastEmptyTapY = y;
     }
   }, { passive: true });
+})();
+
+// ============================================================
+// 📷 Shareable Personal Stats Card + 🎁 BadCount Wrapped (Year-End)
+// ============================================================
+(function initStatsCardAndWrapped() {
+  const FONT = "'Sarabun', 'Noto Sans Thai', -apple-system, 'Segoe UI', sans-serif";
+
+  function downloadCanvasPng(canvas, filename) {
+    const dataUrl = canvas.toDataURL("image/png");
+    if (/Line/i.test(navigator.userAgent)) {
+      const w = window.open("");
+      if (w) {
+        w.document.write(`<body style="margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${dataUrl}" style="max-width:100%;height:auto;" /></body>`);
+      } else {
+        toast("กดค้างที่รูปเพื่อบันทึก");
+      }
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast("📷 บันทึกรูปแล้ว ✓");
+  }
+
+  function drawCardBackdrop(ctx, W, H, isXmas) {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    if (isXmas) {
+      bgGrad.addColorStop(0, "#160929");
+      bgGrad.addColorStop(0.5, "#2b104e");
+      bgGrad.addColorStop(1, "#581a6d");
+    } else {
+      bgGrad.addColorStop(0, "#0d0e12");
+      bgGrad.addColorStop(1, "#171a22");
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Top gradient bar
+    const topGrad = ctx.createLinearGradient(0, 0, W, 0);
+    if (isXmas) {
+      topGrad.addColorStop(0, "#d946ef");
+      topGrad.addColorStop(0.55, "#a855f7");
+      topGrad.addColorStop(1, "#fbbf24");
+    } else {
+      topGrad.addColorStop(0, "#b5f714");
+      topGrad.addColorStop(1, "#22c55e");
+    }
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, W, 7);
+
+    // Decorative corner specks
+    if (isXmas) {
+      [[42, 34, 2.2, "rgba(253,224,71,0.55)"], [96, 26, 1.5, "rgba(255,255,255,0.45)"],
+       [464, 30, 2.4, "rgba(253,224,71,0.55)"], [504, 52, 1.8, "rgba(232,121,249,0.55)"],
+       [54, H - 40, 2, "rgba(232,121,249,0.45)"], [486, H - 36, 2.2, "rgba(253,224,71,0.5)"]
+      ].forEach(([sx, sy, sr, sc]) => {
+        ctx.fillStyle = sc;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  }
+
+  // --- 1. Shareable Personal Stats Card ---
+  $("btnExportPersonalStats")?.addEventListener("click", () => {
+    const st = window.__bcLastPersonalStats;
+    if (!st) return toast("กรุณากดค้นหาสถิติก่อน");
+    const isXmas = document.documentElement.classList.contains("theme-christmas");
+    const W = 540, H = 560, PAD = 32;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    drawCardBackdrop(ctx, W, H, isXmas);
+
+    const accent = isXmas ? "#f0abfc" : "#b5f714";
+    const subColor = isXmas ? "#d8b4fe" : "#94a3b8";
+    const cardFill = isXmas ? "rgba(15, 5, 30, 0.58)" : "rgba(255, 255, 255, 0.05)";
+    const cardStroke = isXmas ? "rgba(216, 180, 254, 0.32)" : "rgba(255, 255, 255, 0.12)";
+
+    // Brand label
+    ctx.textAlign = "center";
+    ctx.fillStyle = subColor;
+    ctx.font = "bold 12px " + FONT;
+    ctx.fillText(isXmas ? "🎄 BADCOUNT PERSONAL STATS ✨" : "🏸 BADCOUNT PERSONAL STATS", W / 2, 46);
+
+    // Player Name
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 32px " + FONT;
+    ctx.fillText(st.name || "Player", W / 2, 92);
+
+    // Period
+    ctx.fillStyle = accent;
+    ctx.font = "600 14px " + FONT;
+    ctx.fillText(st.periodLabel || "ทั้งหมด", W / 2, 120);
+
+    // 2x2 Stat Tiles
+    const tiles = [
+      { label: "ก๊วนที่เข้าร่วม", val: `${st.sessionsCount} ก๊วน`, emoji: "📅" },
+      { label: "เกมที่ลงเล่น", val: `${st.gamesPlayed} เกม`, emoji: "🏸" },
+      { label: "ลูกแบดที่ใช้", val: `${st.shuttlesUsed} ลูก`, emoji: "🪶" },
+      { label: "รวมค่าใช้จ่าย", val: `${fmt(st.totalCost)} ฿`, emoji: "💰", highlight: true }
+    ];
+    const gap = 14;
+    const boxW = (W - PAD * 2 - gap) / 2;
+    const boxH = 128;
+    const startY = 152;
+    tiles.forEach((t, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const bx = PAD + col * (boxW + gap);
+      const by = startY + row * (boxH + gap);
+      ctx.fillStyle = cardFill;
+      ctx.strokeStyle = t.highlight ? accent : cardStroke;
+      ctx.lineWidth = t.highlight ? 1.8 : 1;
+      roundRectPath(ctx, bx, by, boxW, boxH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = "22px " + FONT;
+      ctx.fillText(t.emoji, bx + boxW / 2, by + 36);
+      ctx.fillStyle = subColor;
+      ctx.font = "600 13px " + FONT;
+      ctx.fillText(t.label, bx + boxW / 2, by + 64);
+      ctx.fillStyle = t.highlight ? accent : "#ffffff";
+      ctx.font = "bold 24px " + FONT;
+      ctx.fillText(t.val, bx + boxW / 2, by + 102);
+    });
+
+    // Avg games/session pill
+    const avgG = st.sessionsCount > 0 ? (st.gamesPlayed / st.sessionsCount).toFixed(1) : "0.0";
+    const avgY = startY + boxH * 2 + gap + 22;
+    ctx.fillStyle = cardFill;
+    ctx.strokeStyle = cardStroke;
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, PAD, avgY, W - PAD * 2, 54, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#faf5ff";
+    ctx.font = "600 15px " + FONT;
+    ctx.textAlign = "center";
+    ctx.fillText(`🔥 เฉลี่ย ${avgG} เกม / ก๊วน  ·  ~${Math.ceil(st.shuttlesUsed / 12)} หลอด`, W / 2, avgY + 33);
+
+    // Footer
+    ctx.fillStyle = subColor;
+    ctx.font = "11px " + FONT;
+    ctx.fillText(isXmas ? "🎄 BadCount Christmas Edition" : "BadCount — Count Every Game.", W / 2, H - 20);
+
+    const safeName = String(st.name || "stats").replace(/[^\wก-๙-]+/g, "_");
+    downloadCanvasPng(canvas, `badcount-stats-${safeName}.png`);
+  });
+
+  // --- 2. BadCount Wrapped (Year-End Summary Modal + Export) ---
+  let wrappedAllSessions = null;
+  let lastWrappedData = null;
+
+  function computeWrappedForYear(sessions, year) {
+    const filtered = sessions.filter(s => String(s.date || "").startsWith(String(year)));
+    let totalGames = 0;
+    let totalShuttles = 0;
+    const playerMap = new Map(); // keyLower -> { name, sessions, games, cost }
+    const duoMap = new Map();    // "a|b" -> { names:[nA,nB], games }
+
+    filtered.forEach(s => {
+      const mems = s.members || [];
+      const matches = s.matches || [];
+      const totals = calcSessionTotals(s);
+      totalGames += matches.length;
+      totalShuttles += totals.totalShuttles;
+
+      const idToKey = new Map();
+      const idToName = new Map();
+      const seenInSession = new Set();
+
+      mems.forEach((m, idx) => {
+        const rawName = (m.name || "").trim();
+        if (!rawName) return;
+        const key = rawName.toLowerCase();
+        idToKey.set(m.id, key);
+        idToName.set(m.id, rawName);
+        if (!playerMap.has(key)) playerMap.set(key, { name: rawName, sessions: 0, games: 0, cost: 0 });
+        const rec = playerMap.get(key);
+        if (!seenInSession.has(key)) {
+          rec.sessions += 1;
+          seenInSession.add(key);
+        }
+        rec.cost += totals.perMember[idx] || 0;
+      });
+
+      matches.forEach(m => {
+        const pids = m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+        pids.forEach(pid => {
+          const key = idToKey.get(pid);
+          if (key && playerMap.has(key)) playerMap.get(key).games += 1;
+        });
+        // Count true team pairs (a1+a2 and b1+b2)
+        const pairs = [];
+        if (m.a1 && m.a2) pairs.push([m.a1, m.a2]);
+        if (m.b1 && m.b2) pairs.push([m.b1, m.b2]);
+        pairs.forEach(([p1, p2]) => {
+          const k1 = idToKey.get(p1), k2 = idToKey.get(p2);
+          if (!k1 || !k2 || k1 === k2) return;
+          const pairKey = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+          if (!duoMap.has(pairKey)) {
+            const n1 = idToName.get(p1), n2 = idToName.get(p2);
+            duoMap.set(pairKey, { names: k1 < k2 ? [n1, n2] : [n2, n1], games: 0 });
+          }
+          duoMap.get(pairKey).games += 1;
+        });
+      });
+    });
+
+    const players = Array.from(playerMap.values());
+    const topAttendance = [...players].sort((a, b) => b.sessions - a.sessions || b.games - a.games)[0] || null;
+    const topGames = [...players].sort((a, b) => b.games - a.games || b.sessions - a.sessions)[0] || null;
+    const topSpender = [...players].sort((a, b) => b.cost - a.cost)[0] || null;
+    const bestDuo = Array.from(duoMap.values()).sort((a, b) => b.games - a.games)[0] || null;
+
+    return {
+      year,
+      sessionsCount: filtered.length,
+      totalGames,
+      totalShuttles,
+      totalTubes: Math.ceil(totalShuttles / 12),
+      uniquePlayers: players.length,
+      topAttendance,
+      topGames,
+      topSpender,
+      bestDuo
+    };
+  }
+
+  function renderWrappedUI(year) {
+    const box = $("wrappedContent");
+    const exportBtn = $("btnExportWrapped");
+    if (!box || !wrappedAllSessions) return;
+    const w = computeWrappedForYear(wrappedAllSessions, year);
+    lastWrappedData = w;
+
+    if (w.sessionsCount === 0) {
+      box.innerHTML = `<p class="text-slate-400 text-center py-8 text-sm">ยังไม่มีข้อมูลก๊วนในปี ${year}</p>`;
+      exportBtn?.classList.add("hidden");
+      return;
+    }
+
+    exportBtn?.classList.remove("hidden");
+    const awardRow = (emoji, title, name, sub) => `
+      <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/60">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl shrink-0">${emoji}</span>
+          <div class="min-w-0">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${title}</div>
+            <div class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">${escapeHtml(name)}</div>
+          </div>
+        </div>
+        <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">${escapeHtml(sub)}</span>
+      </div>`;
+
+    box.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5 text-center">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">จำนวนก๊วน</div>
+          <div class="text-xl font-extrabold">${w.sessionsCount}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">เกมทั้งหมด</div>
+          <div class="text-xl font-extrabold">${w.totalGames}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">ลูกแบดที่ใช้</div>
+          <div class="text-xl font-extrabold">${w.totalShuttles} <span class="text-xs font-normal text-slate-400">(~${w.totalTubes} หลอด)</span></div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">นักแบดทั้งหมด</div>
+          <div class="text-xl font-extrabold">${w.uniquePlayers} คน</div>
+        </div>
+      </div>
+      <div class="space-y-2 pt-1">
+        ${w.topAttendance ? awardRow("🦅", "ขาประจำแห่งปี (มาบ่อยสุด)", w.topAttendance.name, `${w.topAttendance.sessions} ก๊วน`) : ""}
+        ${w.topGames ? awardRow("🏸", "Iron Man (ตีเยอะเกมสุด)", w.topGames.name, `${w.topGames.games} เกม`) : ""}
+        ${w.topSpender ? awardRow("💸", "สายเปย์แห่งปี", w.topSpender.name, `${fmt(w.topSpender.cost)} ฿`) : ""}
+        ${w.bestDuo ? awardRow("🤝", "คู่หูแห่งปี (Best Duo)", `${w.bestDuo.names[0]} + ${w.bestDuo.names[1]}`, `${w.bestDuo.games} เกม`) : ""}
+      </div>
+    `;
+  }
+
+  $("btnOpenWrapped")?.addEventListener("click", async () => {
+    const modal = $("wrappedModal");
+    const box = $("wrappedContent");
+    const sel = $("fldWrappedYear");
+    if (!modal || !box || !sel) return;
+
+    modal.classList.remove("hidden");
+    box.innerHTML = `<p class="text-slate-400 text-center py-8 text-sm">กำลังรวบรวมสถิติทั้งปี...</p>`;
+    $("btnExportWrapped")?.classList.add("hidden");
+
+    try {
+      const snap = await getDocs(SESSIONS);
+      wrappedAllSessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const yearsSet = new Set();
+      wrappedAllSessions.forEach(s => {
+        const y = String(s.date || "").slice(0, 4);
+        if (/^\d{4}$/.test(y)) yearsSet.add(y);
+      });
+      const currentYr = String(new Date().getFullYear());
+      if (yearsSet.size === 0) yearsSet.add(currentYr);
+      const years = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+      sel.innerHTML = years.map(y => `<option value="${y}">ปี ${y}</option>`).join("");
+      const defYear = years.includes(currentYr) ? currentYr : years[0];
+      sel.value = defYear;
+      renderWrappedUI(defYear);
+    } catch (err) {
+      console.error("[Wrapped] load error:", err);
+      box.innerHTML = `<p class="text-rose-400 text-center py-8 text-sm">โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง</p>`;
+    }
+  });
+
+  $("fldWrappedYear")?.addEventListener("change", (e) => {
+    renderWrappedUI(e.target.value);
+  });
+
+  $("btnCloseWrapped")?.addEventListener("click", () => $("wrappedModal")?.classList.add("hidden"));
+  $("wrappedModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "wrappedModal") $("wrappedModal").classList.add("hidden");
+  });
+
+  $("btnExportWrapped")?.addEventListener("click", () => {
+    const w = lastWrappedData;
+    if (!w || w.sessionsCount === 0) return;
+    const isXmas = document.documentElement.classList.contains("theme-christmas");
+    const W = 540, H = 760, PAD = 32;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    drawCardBackdrop(ctx, W, H, isXmas);
+
+    const accent = isXmas ? "#f0abfc" : "#b5f714";
+    const gold = "#fde047";
+    const subColor = isXmas ? "#d8b4fe" : "#94a3b8";
+    const cardFill = isXmas ? "rgba(15, 5, 30, 0.58)" : "rgba(255, 255, 255, 0.05)";
+    const cardStroke = isXmas ? "rgba(216, 180, 254, 0.32)" : "rgba(255, 255, 255, 0.12)";
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = isXmas ? gold : accent;
+    ctx.font = "bold 13px " + FONT;
+    ctx.fillText(isXmas ? "🎄 BADCOUNT YEAR-END WRAPPED ✨" : "🏸 BADCOUNT YEAR-END WRAPPED", W / 2, 46);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px " + FONT;
+    ctx.fillText(`WRAPPED ${w.year}`, W / 2, 92);
+
+    ctx.fillStyle = subColor;
+    ctx.font = "13px " + FONT;
+    ctx.fillText(`สรุปผลงานทั้งปีของก๊วนแบดมินตัน`, W / 2, 118);
+
+    // 4 summary boxes
+    const stats = [
+      ["ก๊วนทั้งหมด", `${w.sessionsCount} ก๊วน`],
+      ["เกมที่ตีรวม", `${w.totalGames} เกม`],
+      ["ลูกแบดรวม", `${w.totalShuttles} ลูก (~${w.totalTubes} หลอด)`],
+      ["นักแบดรวม", `${w.uniquePlayers} คน`]
+    ];
+    const gap = 12;
+    const bw = (W - PAD * 2 - gap) / 2;
+    const bh = 78;
+    const sy = 144;
+    stats.forEach(([lbl, val], i) => {
+      const bx = PAD + (i % 2) * (bw + gap);
+      const by = sy + Math.floor(i / 2) * (bh + gap);
+      ctx.fillStyle = cardFill;
+      ctx.strokeStyle = cardStroke;
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, bx, by, bw, bh, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = subColor;
+      ctx.font = "600 12px " + FONT;
+      ctx.fillText(lbl, bx + bw / 2, by + 28);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px " + FONT;
+      ctx.fillText(val, bx + bw / 2, by + 58);
+    });
+
+    // Awards list
+    const awards = [];
+    if (w.topAttendance) awards.push(["🦅", "ขาประจำแห่งปี", w.topAttendance.name, `${w.topAttendance.sessions} ก๊วน`]);
+    if (w.topGames) awards.push(["🏸", "Iron Man (ตีเยอะสุด)", w.topGames.name, `${w.topGames.games} เกม`]);
+    if (w.topSpender) awards.push(["💸", "สายเปย์แห่งปี", w.topSpender.name, `${fmt(w.topSpender.cost)} ฿`]);
+    if (w.bestDuo) awards.push(["🤝", "คู่หูแห่งปี (Best Duo)", `${w.bestDuo.names[0]} + ${w.bestDuo.names[1]}`, `${w.bestDuo.games} เกม`]);
+
+    let ay = sy + bh * 2 + gap + 28;
+    ctx.textAlign = "left";
+    ctx.fillStyle = isXmas ? gold : accent;
+    ctx.font = "bold 13px " + FONT;
+    ctx.fillText("🏆 รางวัลประจำปี", PAD, ay);
+    ay += 14;
+
+    awards.forEach(([em, title, name, val]) => {
+      ctx.fillStyle = cardFill;
+      ctx.strokeStyle = cardStroke;
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, PAD, ay, W - PAD * 2, 70, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.font = "24px " + FONT;
+      ctx.fillText(em, PAD + 16, ay + 43);
+
+      ctx.fillStyle = subColor;
+      ctx.font = "600 12px " + FONT;
+      ctx.fillText(title, PAD + 56, ay + 27);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px " + FONT;
+      ctx.fillText(name, PAD + 56, ay + 52);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = accent;
+      ctx.font = "bold 17px " + FONT;
+      ctx.fillText(val, W - PAD - 16, ay + 43);
+
+      ay += 82;
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = subColor;
+    ctx.font = "11px " + FONT;
+    ctx.fillText(isXmas ? `🎄 BadCount Wrapped ${w.year}` : `BadCount Wrapped ${w.year} — Count Every Game.`, W / 2, H - 20);
+
+    downloadCanvasPng(canvas, `badcount-wrapped-${w.year}.png`);
+  });
 })();
 
