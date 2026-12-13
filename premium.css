@@ -1106,4 +1106,36 @@ html.theme-christmas #bankQRImg {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
 }
 
+/* ============================================================
+   👀 BIG-TEXT COURT MODE (High-legibility mode on court)
+   ============================================================ */
+header.bg-emerald-600 button#btnBigTextToggle.is-active {
+  background: var(--bc-primary) !important;
+  color: #111317 !important;
+}
+html.theme-christmas header.bg-emerald-600 button#btnBigTextToggle.is-active {
+  color: #ffffff !important;
+}
+
+html.big-text-mode #membersList button[data-act="edit-player"] {
+  font-size: 1.125rem !important;
+  line-height: 1.35 !important;
+}
+html.big-text-mode #membersList .tabular-nums {
+  font-size: 1rem !important;
+}
+html.big-text-mode #matchesList {
+  font-size: 1.08rem !important;
+}
+html.big-text-mode #matchesList .text-xs {
+  font-size: 0.92rem !important;
+  line-height: 1.35 !important;
+}
+html.big-text-mode #matchesList .text-sm {
+  font-size: 1.05rem !important;
+}
+html.big-text-mode #availablePlayers button[data-draft-id] {
+  font-size: 1.06rem !important;
+}
+
 

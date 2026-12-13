@@ -1125,6 +1125,7 @@ $("btnCreateSession").addEventListener("click", async () => {
     const defaultLocation = localStorage.getItem("defaultLocation") !== null
                               ? localStorage.getItem("defaultLocation")
                               : "Sunday Hey-Ha / PuunPlus Sport Club";
+    const defaultMapUrl = localStorage.getItem("defaultMapUrl") || "";
     const defaultCourtFee = parseFloat(localStorage.getItem("defaultCourtFee")) || 0;
     const defaultCourtFeeType = localStorage.getItem("defaultCourtFeeType") || "perPerson";
     const defaultShuttlePrice = parseFloat(localStorage.getItem("defaultShuttlePrice")) || 0;
@@ -1134,6 +1135,7 @@ $("btnCreateSession").addEventListener("click", async () => {
     const newSession = {
       date: todayISO(),
       location: defaultLocation,
+      mapUrl: defaultMapUrl,
       courtFee: defaultCourtFee,
       courtFeeType: defaultCourtFeeType,
       shuttlePrice: defaultShuttlePrice,
@@ -1229,6 +1231,7 @@ $("btnCreateRecurring").addEventListener("click", async () => {
     const newSession = {
       date: nextSunday,
       location: last.location || "",
+      mapUrl: last.mapUrl || localStorage.getItem("defaultMapUrl") || "",
       courtFee: last.courtFee || 0,
       courtFeeType: last.courtFeeType || "perPerson",
       shuttlePrice: last.shuttlePrice || 0,
@@ -1325,6 +1328,7 @@ function renderSession() {
   };
   setIfNotFocused($("fldLocation"), s.location);
   setIfNotFocused($("fldDate"), s.date);
+  setIfNotFocused($("fldMapUrl"), s.mapUrl || "");
   setIfNotFocused($("fldCourtFee"), s.courtFee || "");
   setIfNotFocused($("fldCourtFeeType"), s.courtFeeType || "perPerson");
   setIfNotFocused($("fldShuttlePrice"), s.shuttlePrice || "");
@@ -1452,6 +1456,12 @@ function renderCourts() {
 
   const courts = currentSession.courts || [];
   $("courtCount").textContent = courts.length;
+
+  // 🤖 Auto-Fill All Courts: แสดงปุ่มเมื่อมีตั้งแต่ 2 สนามขึ้นไป
+  const autoFillBtn = $("btnAutoFillCourts");
+  if (autoFillBtn) {
+    autoFillBtn.classList.toggle("hidden", courts.length < 2);
+  }
 
   // --- 2. แก้ไขตรงนี้: ดึงข้อมูลจาก Cloud (globalDefaults) ---
   if (suggestions) {
@@ -1903,6 +1913,7 @@ function renderMembers() {
                   </svg>
                 </button>
               ` : ''}
+              ${(m.slipQR && findDuplicateSlipOwner(m.slipQR, m.id)) ? `<span class="text-[9px] px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-extrabold shrink-0" title="สลิป QR ซ้ำกับสมาชิกคนอื่นในก๊วนนี้">⚠️ซ้ำ</span>` : ''}
               ${!isPaid ? `
                 <button data-act="show-dyn-qr" data-idx="${idx}" class="text-amber-500 hover:text-amber-600 hover:scale-110 active:scale-95 transition-transform p-0.5" title="สแกน QR / จ่ายเงิน">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6">
@@ -2694,6 +2705,11 @@ $("fldLocation").addEventListener("input", e => {
   saveSession({ location: loc });
 });
 $("fldDate").addEventListener("change", e => saveSession({ date: e.target.value }));
+$("fldMapUrl")?.addEventListener("input", e => {
+  const url = e.target.value.trim();
+  localStorage.setItem("defaultMapUrl", url);
+  saveSession({ mapUrl: url });
+});
 $("fldCourtFee").addEventListener("input", e => {
   const val = +e.target.value || 0;
   localStorage.setItem("defaultCourtFee", val);
@@ -4194,6 +4210,11 @@ $("paymentSlipInput")?.addEventListener("change", async (e) => {
         : m
     ));
 
+    const dupOwner = qrData ? findDuplicateSlipOwner(qrData, targetId) : null;
+    if (dupOwner) {
+      alert(`⚠️ ตรวจพบสลิป QR ซ้ำ!\n\nสลิปนี้ตรงกับสลิปของ "${dupOwner.name}" ในก๊วนนี้แล้ว\nกรุณาตรวจสอบกับแอดมินอีกครั้ง`);
+    }
+
     if (qrAmount !== null) {
       toast(`✓ จ่ายเงินเรียบร้อย (ยอดตรง ${qrAmount.toFixed(2)} ฿ ✓)`);
     } else if (qrData) {
@@ -4209,6 +4230,15 @@ $("paymentSlipInput")?.addEventListener("change", async (e) => {
     $("paymentUploading").classList.add("hidden");
   }
 });
+
+// 🛡️ Duplicate Slip Guard — เช็คว่ามีสมาชิกคนอื่นในก๊วนนี้ใช้ slipQR เดียวกันอยู่แล้วหรือไม่
+function findDuplicateSlipOwner(qrData, excludeMemberId) {
+  const clean = (qrData || "").trim();
+  if (!clean || !currentSession) return null;
+  return (currentSession.members || []).find(
+    m => m.id !== excludeMemberId && m.slipQR && String(m.slipQR).trim() === clean
+  ) || null;
+}
 
 // ---------- Slip Viewer Modal (Admin View) ----------
 // signature: openSlipViewer(memberId, memberName, legacySlipImage, slipQR, slipQRAmount)
@@ -4252,10 +4282,15 @@ async function openSlipViewer(memberId, memberName, legacySlipImage, slipQR, sli
     imgEl.parentNode.insertBefore(qrInfoEl, imgEl.nextSibling);
   }
   if (slipQR) {
+    const dupOwner = findDuplicateSlipOwner(slipQR, memberId);
+    const dupBanner = dupOwner
+      ? `<div class="mb-2 p-2 rounded-lg bg-rose-100 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 font-bold text-xs">🚨 ตรวจพบสลิป QR ซ้ำกับ "${escapeHtml(dupOwner.name)}" ในก๊วนนี้!</div>`
+      : "";
     const amountBadge = (slipQRAmount !== null && slipQRAmount !== undefined)
       ? `<div class="mb-2 inline-block bg-emerald-200 dark:bg-emerald-800/50 text-emerald-900 dark:text-emerald-100 px-2 py-1 rounded font-bold text-sm">💰 ยอดในสลิป: ${Number(slipQRAmount).toFixed(2)} ฿ ✓</div>`
       : "";
     qrInfoEl.innerHTML = `
+      ${dupBanner}
       <div class="font-bold text-emerald-700 dark:text-emerald-300 mb-1.5">🔍 ข้อมูล QR ที่อ่านได้</div>
       ${amountBadge}
       <div class="font-mono text-emerald-900 dark:text-emerald-200 text-[10px]">${escapeHtml(slipQR)}</div>
@@ -4400,6 +4435,10 @@ async function saveCameraScanResult(member, qrData, qrAmount) {
         ? { ...m, isPaid: true, slipQR: qrData, slipQRAmount: qrAmount !== null ? qrAmount : null }
         : m
     ));
+    const dupOwner = qrData ? findDuplicateSlipOwner(qrData, member.id) : null;
+    if (dupOwner) {
+      alert(`⚠️ ระวัง! สลิปนี้ซ้ำกับ "${dupOwner.name}" ในก๊วนนี้\nกรุณาตรวจสอบสลิปอีกครั้ง`);
+    }
     const amountMsg = qrAmount !== null ? ` · ยอด ${qrAmount.toFixed(2)} ฿ ✓` : "";
     toast(`✓ ${member.name} จ่ายแล้ว${amountMsg}`);
     closeCameraScan();
@@ -4452,6 +4491,19 @@ async function setupJoinView(id) {
 
       $("joinSessionName").textContent = s.location || "ก๊วนแบดมินตัน";
       $("joinSessionDate").textContent = s.date ? formatDate(s.date) : "";
+
+      // 📍 Google Maps navigation button
+      const mapBtn = $("btnJoinMapLink");
+      if (mapBtn) {
+        const url = (s.mapUrl || "").trim();
+        if (/^https?:\/\//i.test(url)) {
+          mapBtn.href = url;
+          mapBtn.classList.remove("hidden");
+        } else {
+          mapBtn.href = "#";
+          mapBtn.classList.add("hidden");
+        }
+      }
 
       // Render courts info — ซ่อนเมื่อก๊วนปิดแล้ว (ไม่จำเป็นต้องดูสนามอีก)
       const courtsSection = $("joinCourtsSection");
@@ -5980,6 +6032,7 @@ async function loadAdminSummaryData() {
     const snap = await getDocs(SESSIONS);
     let totalCourt = 0, totalShuttle = 0, totalOther = 0;
     let closedRevenue = 0, expectedCollection = 0, unpaid = 0;
+    let totalShuttlesQty = 0, totalGamesQty = 0, sessionsQty = 0;
     const { mode, year, month } = adminSummaryState;
     const yStr = String(year);
     const mStr = String(month).padStart(2, '0');
@@ -5998,6 +6051,9 @@ async function loadAdminSummaryData() {
         totalCourt += totals.totalCourtCost || 0;
         totalShuttle += totals.totalShuttleCost || 0;
         totalOther += totals.totalOtherCost || 0;
+        totalShuttlesQty += totals.totalShuttles || 0;
+        totalGamesQty += (s.matches || []).length;
+        sessionsQty += 1;
         
         // Expected collection is sum of what every member owes
         const sessionExpected = (totals.perMember || []).reduce((sum, cost) => sum + cost, 0);
@@ -6023,6 +6079,15 @@ async function loadAdminSummaryData() {
     $("asActualCost").textContent = fmt(closedRevenue) + " ฿";
     $("asExpectedCollection").textContent = fmt(expectedCollection) + " ฿";
     $("asUnpaid").textContent = fmt(unpaid) + " ฿";
+
+    // 📉 Shuttle Burn Rate Analytics
+    if ($("asBurnTotal")) $("asBurnTotal").textContent = `${totalShuttlesQty} ลูก`;
+    if ($("asBurnTubes")) $("asBurnTubes").textContent = `~${Math.ceil(totalShuttlesQty / 12)} หลอด`;
+    if ($("asBurnPerGame")) $("asBurnPerGame").textContent = totalGamesQty > 0 ? (totalShuttlesQty / totalGamesQty).toFixed(2) : "0.00";
+    if ($("asBurnPerSession")) $("asBurnPerSession").textContent = sessionsQty > 0 ? (totalShuttlesQty / sessionsQty).toFixed(1) : "0.0";
+
+    // 🏦 Load Club Kitty alongside Admin Summary
+    if (typeof window.__bcLoadKitty === "function") window.__bcLoadKitty();
 
     let periodLabel = "ทั้งหมด (All Time)";
     if (mode === 'month') periodLabel = `${THAI_MONTHS_FULL[month - 1]} ${year + 543}`;
@@ -8127,6 +8192,224 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillText(isXmas ? `🎄 BadCount Wrapped ${w.year}` : `BadCount Wrapped ${w.year} — Count Every Game.`, W / 2, H - 20);
 
     downloadCanvasPng(canvas, `badcount-wrapped-${w.year}.png`);
+  });
+})();
+
+// ============================================================
+// v3.23.0 — BIG-TEXT MODE (#36) + AUTO-FILL ALL COURTS (#22) + CLUB KITTY (#28)
+// ============================================================
+(function initV323Features() {
+  // ---------- 1) 👀 Big-Text Court Mode (#36) ----------
+  const BIG_TEXT_KEY = "bc_big_text";
+  const applyBigText = (on) => {
+    document.documentElement.classList.toggle("big-text-mode", on);
+    $("btnBigTextToggle")?.classList.toggle("is-active", on);
+  };
+  applyBigText(localStorage.getItem(BIG_TEXT_KEY) === "1");
+
+  $("btnBigTextToggle")?.addEventListener("click", () => {
+    const next = !document.documentElement.classList.contains("big-text-mode");
+    localStorage.setItem(BIG_TEXT_KEY, next ? "1" : "0");
+    applyBigText(next);
+    toast(next ? "👀 เปิดโหมดตัวใหญ่ข้างสนามแล้ว" : "ปิดโหมดตัวใหญ่แล้ว", 2000);
+  });
+
+  // ---------- 2) 🤖 Auto-Fill All Courts (#22) ----------
+  const SKILL_RANK = { BG: 1, N: 2, S: 3, "P-": 4, P: 5, "P+": 6, C: 7 };
+
+  $("btnAutoFillCourts")?.addEventListener("click", () => {
+    if (!currentSession) return;
+    const courts = currentSession.courts || [];
+    const matches = currentSession.matches || [];
+    const members = currentSession.members || [];
+
+    if (courts.length === 0) {
+      toast("ยังไม่มีสนาม กรุณาเพิ่มสนามก่อน");
+      return;
+    }
+
+    // หาคอร์ดที่ว่าง (ยังไม่มีเกมที่ !finished ค้างอยู่)
+    const busyCourtIds = new Set(matches.filter(m => !m.finished && m.courtId).map(m => m.courtId));
+    const freeCourts = courts.filter(c => !busyCourtIds.has(c.id));
+    if (freeCourts.length === 0) {
+      toast("ทุกสนามกำลังเล่นอยู่แล้ว ไม่มีสนามว่าง", 2500);
+      return;
+    }
+
+    // หาผู้เล่นที่ว่าง (ไม่ pause และไม่อยู่ในเกมที่ยังไม่จบ)
+    const busyPlayerIds = new Set();
+    matches.forEach(m => {
+      if (m.finished) return;
+      (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => busyPlayerIds.add(pid));
+    });
+    const freeMembers = members.filter(m => !m.isPaused && !busyPlayerIds.has(m.id));
+    if (freeMembers.length < 4) {
+      toast(`ผู้เล่นที่ว่างมีไม่ครบ 4 คน (ว่างอยู่ ${freeMembers.length} คน)`, 2600);
+      return;
+    }
+
+    // คำนวณสถิติจำนวนเกม + ตาสุดท้ายที่ลง เพื่อคัดคนที่เล่นน้อยสุด & พักนานสุดก่อน
+    const stats = {};
+    members.forEach(m => { stats[m.id] = { games: 0, lastIdx: -1 }; });
+    matches.forEach((m, idx) => {
+      (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => {
+        if (stats[pid]) {
+          stats[pid].games += 1;
+          stats[pid].lastIdx = idx;
+        }
+      });
+    });
+
+    const rankedPool = freeMembers
+      .map(m => ({ m, games: stats[m.id].games, lastIdx: stats[m.id].lastIdx, jitter: Math.random() }))
+      .sort((a, b) => (a.games - b.games) || (a.lastIdx - b.lastIdx) || (a.jitter - b.jitter))
+      .map(x => x.m);
+
+    const courtsToFill = Math.min(freeCourts.length, Math.floor(rankedPool.length / 4));
+    const isSimple = !!currentSession.simpleShuttleCount;
+    let nextShuttle = isSimple ? 0 : getNextShuttleNumber();
+
+    const newMatches = [];
+    const previewLines = [];
+    for (let i = 0; i < courtsToFill; i++) {
+      const court = freeCourts[i];
+      const group = rankedPool.slice(i * 4, i * 4 + 4);
+      // บาลานซ์ทีมตามมือ: เรียงจากเก่งสุด -> อ่อนสุด แล้วจับ [0,3] vs [1,2]
+      const sorted = [...group].sort((a, b) => (SKILL_RANK[b.skill] || 3) - (SKILL_RANK[a.skill] || 3));
+      const ordered = [sorted[0], sorted[3], sorted[1], sorted[2]];
+      const shuttleStr = isSimple ? "" : String(nextShuttle++);
+      const courtLabel = court.number ? `สนาม ${court.number}` : `สนาม #${i + 1}`;
+      previewLines.push(`• ${courtLabel}: ${ordered[0].name}+${ordered[1].name} vs ${ordered[2].name}+${ordered[3].name}${shuttleStr ? ` (ลูก ${shuttleStr})` : ""}`);
+      newMatches.push({
+        id: uid(),
+        players: ordered.map(p => p.id),
+        shuttleNumbers: shuttleStr,
+        exemptPlayers: [],
+        courtId: court.id
+      });
+    }
+
+    if (!confirm(`🤖 จัดเกมลง ${newMatches.length} สนามว่างพร้อมกัน?\n\n${previewLines.join("\n")}`)) return;
+
+    saveMatches(arr => {
+      const existingIds = new Set(arr.map(x => x.id));
+      const toAdd = newMatches.filter(x => !existingIds.has(x.id));
+      return [...arr, ...toAdd];
+    });
+    toast(`🤖 จัดเกมลง ${newMatches.length} สนามพร้อมกันแล้ว!`, 2800);
+  });
+
+  // ---------- 3) 🏦 Club Kitty / Wallet (#28) ----------
+  const KITTY_DOC = () => doc(db, "settings", "kitty");
+  let kittyEntriesCache = [];
+
+  function renderClubKitty(entries) {
+    kittyEntriesCache = Array.isArray(entries) ? entries : [];
+    const balEl = $("kittyBalance");
+    const listEl = $("kittyList");
+    if (!balEl || !listEl) return;
+
+    const balance = kittyEntriesCache.reduce((sum, e) => {
+      const amt = Number(e.amount) || 0;
+      return sum + (e.type === "out" ? -amt : amt);
+    }, 0);
+
+    balEl.textContent = `${balance < 0 ? "-" : ""}${fmt(Math.abs(balance))} ฿`;
+    balEl.className = `text-xl font-black tabular-nums ${balance < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400"}`;
+
+    if (kittyEntriesCache.length === 0) {
+      listEl.innerHTML = `<p class="text-slate-400 text-center text-xs py-3">ยังไม่มีรายการกองกลาง</p>`;
+      return;
+    }
+
+    const sorted = [...kittyEntriesCache].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30);
+    listEl.innerHTML = sorted.map(e => {
+      const isOut = e.type === "out";
+      const sign = isOut ? "−" : "+";
+      const color = isOut ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400";
+      const icon = isOut ? "💸" : "💰";
+      const dateStr = e.date ? formatDate(e.date) : "";
+      return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 text-xs">
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-slate-800 dark:text-slate-200 truncate">${icon} ${escapeHtml(e.note || (isOut ? "รายจ่ายกองกลาง" : "รายรับกองกลาง"))}</div>
+            ${dateStr ? `<div class="text-[10px] text-slate-400">${escapeHtml(dateStr)}</div>` : ""}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-extrabold tabular-nums ${color}">${sign}${fmt(Number(e.amount) || 0)} ฿</span>
+            <button type="button" data-kitty-del="${escapeHtml(e.id)}" class="text-slate-300 hover:text-rose-500 text-base leading-none px-1" title="ลบรายการ">×</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll("button[data-kitty-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const delId = btn.dataset.kittyDel;
+        if (!confirm("ลบรายการนี้ออกจากกองกลาง?")) return;
+        try {
+          await runTransaction(db, async tx => {
+            const snap = await tx.get(KITTY_DOC());
+            const prev = snap.exists() && Array.isArray(snap.data().entries) ? snap.data().entries : [];
+            const next = prev.filter(x => x.id !== delId);
+            tx.set(KITTY_DOC(), { entries: next, updatedAt: serverTimestamp() }, { merge: true });
+          });
+          await loadClubKitty();
+          toast("ลบรายการกองกลางแล้ว");
+        } catch (err) {
+          console.error("[Kitty] delete failed:", err);
+          toast("ลบไม่สำเร็จ: " + err.message);
+        }
+      });
+    });
+  }
+
+  async function loadClubKitty() {
+    if (!$("clubKittyCard")) return;
+    try {
+      const snap = await getDoc(KITTY_DOC());
+      const entries = snap.exists() && Array.isArray(snap.data().entries) ? snap.data().entries : [];
+      renderClubKitty(entries);
+    } catch (err) {
+      console.warn("[Kitty] load failed:", err);
+    }
+  }
+  window.__bcLoadKitty = loadClubKitty;
+
+  $("btnAddKitty")?.addEventListener("click", async () => {
+    const type = $("fldKittyType")?.value === "out" ? "out" : "in";
+    const amount = parseFloat($("fldKittyAmount")?.value);
+    const note = ($("fldKittyNote")?.value || "").trim();
+    if (!amount || amount <= 0) {
+      toast("กรุณาใส่จำนวนเงินที่ถูกต้อง");
+      return;
+    }
+    const btn = $("btnAddKitty");
+    btn.disabled = true;
+    try {
+      const entry = {
+        id: uid(),
+        type,
+        amount: Math.round(amount * 100) / 100,
+        note: note || (type === "out" ? "จ่ายกองกลาง" : "เข้ากองกลาง"),
+        date: todayISO(),
+        at: Date.now()
+      };
+      await runTransaction(db, async tx => {
+        const snap = await tx.get(KITTY_DOC());
+        const prev = snap.exists() && Array.isArray(snap.data().entries) ? snap.data().entries : [];
+        tx.set(KITTY_DOC(), { entries: [...prev, entry], updatedAt: serverTimestamp() }, { merge: true });
+      });
+      if ($("fldKittyAmount")) $("fldKittyAmount").value = "";
+      if ($("fldKittyNote")) $("fldKittyNote").value = "";
+      await loadClubKitty();
+      toast(`✓ บันทึกกองกลาง ${type === "out" ? "−" : "+"}${fmt(entry.amount)} ฿ แล้ว`);
+    } catch (err) {
+      console.error("[Kitty] add failed:", err);
+      toast("บันทึกไม่สำเร็จ: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
   });
 })();
 

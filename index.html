@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.22.0">
+  <link rel="stylesheet" href="./premium.css?v=3.23.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -142,6 +142,7 @@
         </a>
       </div>
       <div class="flex items-center gap-2">
+        <button id="btnBigTextToggle" type="button" class="px-1.5 py-1 rounded-md hover:bg-emerald-700 text-xs font-extrabold leading-none transition-colors" title="โหมดตัวหนังสือใหญ่ในคอร์ด (Big Text)">Aa</button>
         <button id="btnRefresh" class="p-1.5 rounded-md hover:bg-emerald-700 text-lg leading-none transition-colors" title="โหลดข้อมูลใหม่ (sync)">🔄</button>
         <button id="btnThemeToggle" class="p-1.5 rounded-md hover:bg-emerald-700 text-lg leading-none transition-colors" title="Toggle Theme">🌙</button>
         <nav id="mainNav" class="flex gap-1 text-sm items-center">
@@ -356,6 +357,11 @@
               </button>
               -->
             </div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-2">
+              <span>📍</span>
+              <input id="fldMapUrl" type="url" placeholder="ลิงก์ Google Maps สนาม (ไม่บังคับ)"
+                class="flex-1 min-w-0 bg-transparent border-b border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:outline-none py-0.5 text-xs" />
+            </div>
           </div>
           <span id="sessionStatusBadge"
             class="text-xs font-semibold px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 whitespace-nowrap">เปิดอยู่</span>
@@ -515,9 +521,15 @@
           <p class="text-slate-400 text-center py-4 text-sm">ยังไม่มีเกม กดจัดเกมด้านล่าง</p>
         </div>
         
-        <button id="btnAddMatch" class="w-full bg-emerald-600 hover:bg-emerald-700 text-slate-950 py-3 rounded-xl font-bold shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2 mt-4 mb-5">
-          <span>+ จัดเกมใหม่</span>
-        </button>
+        <div class="flex items-center gap-2 mt-4 mb-5">
+          <button id="btnAddMatch" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-slate-950 py-3 rounded-xl font-bold shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2">
+            <span>+ จัดเกมใหม่</span>
+          </button>
+          <button id="btnAutoFillCourts" type="button" class="hidden shrink-0 px-3.5 py-3 rounded-xl font-bold text-xs sm:text-sm bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 transition-transform active:scale-95 flex items-center justify-center gap-1" title="สุ่มจัดเกมลงทุกสนามที่ว่างพร้อมกัน">
+            <span>🤖</span>
+            <span>จัดทุกคอร์ด</span>
+          </button>
+        </div>
       </div>
 
       <!-- Summary card -->
@@ -692,6 +704,11 @@
           <h2 class="text-2xl font-bold mt-4 mb-1">Join the Squad</h2>
           <p id="joinSessionName" class="text-emerald-600 font-semibold text-lg">กำลังโหลด...</p>
           <p id="joinSessionDate" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+          <a id="btnJoinMapLink" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/50 hover:opacity-90 transition-opacity">
+            <span>📍</span>
+            <span>นำทางไปสนาม (Google Maps)</span>
+          </a>
         </div>
 
         <!-- Closed status banner -->
@@ -938,7 +955,51 @@
               <span class="as-label">ยอดที่เรียกเก็บ (Expected Collection)</span>
               <span id="asExpectedCollection" class="as-value">0.00 ฿</span>
             </div>
+
+            <!-- 4. อัตราการใช้ลูกแบด (Shuttle Burn Rate) -->
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700">
+              <div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">🪶 อัตราการใช้ลูกแบด (Shuttle Burn Rate)</div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400">ลูกทั้งหมด</div>
+                  <div id="asBurnTotal" class="text-sm font-extrabold mt-0.5">0 ลูก</div>
+                  <div id="asBurnTubes" class="text-[10px] text-slate-400">~0 หลอด</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400">เฉลี่ย / เกม</div>
+                  <div id="asBurnPerGame" class="text-sm font-extrabold mt-0.5">0.00</div>
+                  <div class="text-[10px] text-slate-400">ลูก / เกม</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400">เฉลี่ย / ก๊วน</div>
+                  <div id="asBurnPerSession" class="text-sm font-extrabold mt-0.5">0.0</div>
+                  <div class="text-[10px] text-slate-400">ลูก / ก๊วน</div>
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ===== CLUB KITTY / WALLET (บัญชีกองกลางก๊วน) ===== -->
+      <div id="clubKittyCard" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-5 mb-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">🏦 กองกลางก๊วน (Club Wallet)</h3>
+          <span id="kittyBalance" class="text-lg font-extrabold text-emerald-600 tabular-nums">0.00 ฿</span>
+        </div>
+        <div class="grid grid-cols-12 gap-2 mb-3">
+          <select id="fldKittyType" class="col-span-4 px-2 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+            <option value="in">+ รายรับ</option>
+            <option value="out">- รายจ่าย</option>
+          </select>
+          <input id="fldKittyAmount" type="number" step="any" min="0" placeholder="จำนวนเงิน (฿)"
+            class="col-span-8 px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          <input id="fldKittyNote" type="text" placeholder="หมายเหตุ เช่น ซื้อลูกแบด 2 หลอด / เศษปัด"
+            class="col-span-9 px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+          <button id="btnAddKitty" type="button" class="col-span-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-lg active:scale-95 transition-transform">บันทึก</button>
+        </div>
+        <div id="kittyList" class="space-y-1.5 max-h-56 overflow-y-auto">
+          <p class="text-xs text-slate-400 text-center py-3">ยังไม่มีรายการกองกลาง</p>
         </div>
       </div>
     </section>
@@ -1447,6 +1508,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.22.0"></script>
+  <script type="module" src="./app.js?v=3.23.0"></script>
 </body>
 </html>
