@@ -312,7 +312,7 @@ async function deleteAllReceiptsForSession(sessionId) {
 
 // ---------- สำเนาสำรองเกม/สมาชิก (กู้คืนได้) ----------
 // เก็บใน settings/bk_<sessionId>_<0..29> (rules ให้ client เขียนได้แค่ sessions/* กับ settings/*)
-// วนใช้ 30 ช่องต่อก๊วน, เก็บอย่างมาก 1 ชุดต่อ 5 นาที (ดู txUpdateList)
+// วนใช้ 30 ช่องต่อทีม, เก็บอย่างมาก 1 ชุดต่อ 5 นาที (ดู txUpdateList)
 const BACKUP_SLOTS = 30;
 const BACKUP_EVERY_MS = 5 * 60 * 1000;
 const backupRef = (sessionId, slot) => doc(db, "settings", `bk_${sessionId}_${slot}`);
@@ -594,7 +594,7 @@ function notifyNewMember(name, options = {}) {
   // 4️⃣ Native OS notification (เฉพาะ admin/manager — ไม่แสดงในหน้า join)
   if (options.nativeNotify) {
     showBrowserNotification(
-      "🏸 BadCount — มีคนเข้าร่วมก๊วน",
+      "🏸 BadCount — มีคนเข้าร่วมทีม",
       `${name} เพิ่งกดลงชื่อเข้าร่วม`
     );
   }
@@ -642,7 +642,7 @@ async function ensureNotificationPermission() {
   try {
     const result = await Notification.requestPermission();
     if (result === "granted") {
-      toast("🔔 เปิดการแจ้งเตือนแล้ว — จะเตือนเมื่อมีคนเข้าร่วมก๊วน", 3500);
+      toast("🔔 เปิดการแจ้งเตือนแล้ว — จะเตือนเมื่อมีคนเข้าร่วมทีม", 3500);
     }
     return result === "granted";
   } catch (e) {
@@ -976,8 +976,8 @@ window.addEventListener("online", () => {
 
 // iPhone (Safari / แอปบนหน้าจอ) ชอบทำ listener หลุดเงียบๆ โดยไม่มี event ให้รู้เลย
 // (ล็อกจอแป๊บเดียวไม่ถึง 10 วิ, สลับ Wi-Fi ↔ 4G ในสนาม, กลับมาจาก back-forward cache) → ข้อมูลค้างโดยไม่รู้ตัว
-// → ทุก 30 วิตอนเปิดหน้าก๊วนอยู่ ถาม server ว่าแก้ล่าสุดเมื่อไหร่ ถ้าใหม่กว่าที่ listener ส่งมา = หลุด → ต่อใหม่
-let lastSnapshotUpdatedAt = 0;   // updatedAt (ms) ล่าสุดที่ listener ของหน้าก๊วนส่งมา — ตั้งใน subscribeSession
+// → ทุก 30 วิตอนเปิดหน้าทีมอยู่ ถาม server ว่าแก้ล่าสุดเมื่อไหร่ ถ้าใหม่กว่าที่ listener ส่งมา = หลุด → ต่อใหม่
+let lastSnapshotUpdatedAt = 0;   // updatedAt (ms) ล่าสุดที่ listener ของหน้าทีมส่งมา — ตั้งใน subscribeSession
 const STALE_CHECK_MS = 30 * 1000;
 
 async function checkSessionStale(reason) {
@@ -1187,15 +1187,15 @@ $("btnCreateSession").addEventListener("click", async () => {
     await setDoc(doc(db, "sessions", slug), newSession);
     location.hash = `#/session/${slug}`;
   } catch (err) {
-    alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+    alert("สร้างทีมไม่สำเร็จ: " + err.message);
   }
 });
 
-// ส่งแจ้งก๊วนเข้ากลุ่ม LINE (กดเองจากหน้าก๊วน) — ต้องเพิ่มบอทเข้ากลุ่มก่อน
+// ส่งแจ้งทีมเข้ากลุ่ม LINE (กดเองจากหน้าทีม) — ต้องเพิ่มบอทเข้ากลุ่มก่อน
 // (บน instance ที่ไม่มีปุ่มนี้ในหน้า HTML handler จะไม่ผูกอะไร — inert)
 $("btnLineNotify")?.addEventListener("click", async () => {
   if (!currentSessionId) return;
-  if (!confirm("ส่งข้อมูลก๊วนนี้เข้ากลุ่ม LINE เลยไหม?")) return;
+  if (!confirm("ส่งข้อมูลทีมนี้เข้ากลุ่ม LINE เลยไหม?")) return;
   const btn = $("btnLineNotify");
   const orig = btn.innerHTML;
   btn.disabled = true;
@@ -1222,7 +1222,7 @@ $("btnLineNotify")?.addEventListener("click", async () => {
   }
 });
 
-// ---------- "สร้างกลุ่มรอบถัดไป" — Clone จากก๊วนล่าสุดตามวันตีประจำใน Club Settings ----------
+// ---------- "สร้างกลุ่มรอบถัดไป" — Clone จากทีมล่าสุดตามวันตีประจำใน Club Settings ----------
 const THAI_DAY_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
 function formatLocalISO(d) {
@@ -1242,7 +1242,7 @@ function computeUpcomingRecurringDates(daysArr, existingDatesSet, lastDateISO, c
   today.setHours(0, 0, 0, 0);
 
   if (!daysArr || daysArr.length === 0) {
-    // ไม่ได้ติ๊กวันไหนเลย → +7 วันจากก๊วนล่าสุด (หรือวันนี้ +7) และข้ามวันที่มีอยู่แล้ว
+    // ไม่ได้ติ๊กวันไหนเลย → +7 วันจากทีมล่าสุด (หรือวันนี้ +7) และข้ามวันที่มีอยู่แล้ว
     let base = lastDateISO ? new Date(lastDateISO + "T00:00:00") : new Date(today);
     if (isNaN(base.getTime())) base = new Date(today);
     for (let step = 1; step <= 20 && results.length < count; step++) {
@@ -1323,7 +1323,7 @@ $("btnCreateAllUpcomingWeek")?.addEventListener("click", async () => {
     toast(`สร้างล่วงหน้าครบ ${dates.length} รอบแล้ว 🎉`, 3200);
     if (firstSlug) location.hash = `#/session/${firstSlug}`;
   } catch (err) {
-    alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+    alert("สร้างทีมไม่สำเร็จ: " + err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = orig;
@@ -1339,12 +1339,12 @@ $("btnCreateRecurring").addEventListener("click", async () => {
   try {
     if (!globalDefaultsLoaded) await loadGlobalDefaults();
 
-    // ดึงก๊วนล่าสุด 30 อัน เพื่อใช้ทั้งเป็นต้นแบบและกันสร้างซ้ำวันเดิม
+    // ดึงทีมล่าสุด 30 อัน เพื่อใช้ทั้งเป็นต้นแบบและกันสร้างซ้ำวันเดิม
     const q = query(SESSIONS, orderBy("createdAt", "desc"), limit(30));
     const snap = await getDocs(q);
 
     if (snap.empty) {
-      toast("ยังไม่มีก๊วนเก่าให้ copy — กด + Open Court สร้างก๊วนแรกได้เลย", 3500);
+      toast("ยังไม่มีทีมเก่าให้ copy — กด + Open Court สร้างทีมแรกได้เลย", 3500);
       return;
     }
 
@@ -1365,7 +1365,7 @@ $("btnCreateRecurring").addEventListener("click", async () => {
         return;
       }
       const slug = await cloneSessionToDate(last, nextISO);
-      toast(`สร้างก๊วน ${formatDate(nextISO)} แล้ว 🎉`, 3000);
+      toast(`สร้างทีม ${formatDate(nextISO)} แล้ว 🎉`, 3000);
       location.hash = `#/session/${slug}`;
       return;
     }
@@ -1401,10 +1401,10 @@ $("btnCreateRecurring").addEventListener("click", async () => {
           try {
             const slug = await cloneSessionToDate(last, iso);
             closeRecurringPicker();
-            toast(`สร้างก๊วน ${formatDate(iso)} แล้ว 🎉`, 3000);
+            toast(`สร้างทีม ${formatDate(iso)} แล้ว 🎉`, 3000);
             location.hash = `#/session/${slug}`;
           } catch (err) {
-            alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+            alert("สร้างทีมไม่สำเร็จ: " + err.message);
             closeRecurringPicker();
           }
         });
@@ -1414,7 +1414,7 @@ $("btnCreateRecurring").addEventListener("click", async () => {
     if (allBtn) allBtn.textContent = `⚡ สร้างล่วงหน้าทั้งหมด (${dates.length} รอบ)`;
     $("recurringPickerModal")?.classList.remove("hidden");
   } catch (err) {
-    alert("สร้างก๊วนไม่สำเร็จ: " + err.message);
+    alert("สร้างทีมไม่สำเร็จ: " + err.message);
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalHtml;
@@ -1441,10 +1441,10 @@ function subscribeSession(id) {
   const ref = doc(db, "sessions", id);
   unsubscribeSession = onSnapshot(ref, (snap) => {
     if (!snap.exists()) {
-      // ❌ ห้าม replace innerHTML ของ view-session (จะทำให้ DOM elements หายและพังเวลาเข้าก๊วนอื่น)
+      // ❌ ห้าม replace innerHTML ของ view-session (จะทำให้ DOM elements หายและพังเวลาเข้าทีมอื่น)
       // ✅ Redirect กลับหน้า Home แทน — DOM ของ view-session ยังอยู่พร้อมใช้
       if (recentlyDeletedSessionId !== id) {
-        toast("ไม่พบก๊วนนี้ อาจถูกลบไปแล้ว");
+        toast("ไม่พบทีมนี้ อาจถูกลบไปแล้ว");
       }
       // Cleanup listener ก่อน redirect
       if (unsubscribeSession) { unsubscribeSession(); unsubscribeSession = null; }
@@ -1469,7 +1469,7 @@ function subscribeSession(id) {
     renderSession();
   }, (err) => {
     console.error(err);
-    toast("โหลดข้อมูลก๊วนไม่ได้: " + err.message);
+    toast("โหลดข้อมูลทีมไม่ได้: " + err.message);
   });
 }
 
@@ -1527,13 +1527,13 @@ function renderSession() {
     badge.textContent = "ปิดแล้ว";
     badge.className = "text-xs font-semibold px-2 py-1 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 whitespace-nowrap";
     btnClose.innerHTML = "🔓 เปิด Court อีกครั้ง";
-    // เปลี่ยนเป็นปุ่มสีเขียวอ่อนเมื่อก๊วนปิดแล้ว
+    // เปลี่ยนเป็นปุ่มสีเขียวอ่อนเมื่อทีมปิดแล้ว
     btnClose.className = "flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/50 dark:text-emerald-300 py-3 rounded-lg font-medium transition-colors border border-emerald-200 dark:border-emerald-800/50";
   } else {
     badge.textContent = "เปิดอยู่";
     badge.className = "text-xs font-semibold px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 whitespace-nowrap";
     btnClose.innerHTML = "✅ ปิด Court";
-    // กลับเป็นปุ่มสีเทาปกติเมื่อก๊วนยังเปิดอยู่
+    // กลับเป็นปุ่มสีเทาปกติเมื่อทีมยังเปิดอยู่
     btnClose.className = "flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 py-3 rounded-lg font-medium transition-colors border border-slate-200 dark:border-slate-700";
   }
 
@@ -1759,10 +1759,10 @@ function renderMemberSuggestions() {
   container.querySelectorAll("button[data-quick-add]").forEach(btn => {
     const name = btn.dataset.quickAdd;
 
-    // คลิก = เพิ่มลงก๊วน
+    // คลิก = เพิ่มลงทีม
     btn.addEventListener("click", () => {
       if ((currentSession.members || []).some(m => (m.name || "").toLowerCase() === name.toLowerCase())) {
-        toast(`มีชื่อ "${name}" ในก๊วนแล้ว`);
+        toast(`มีชื่อ "${name}" ในทีมแล้ว`);
         return;
       }
       const newId = uid();
@@ -2090,7 +2090,7 @@ function renderMembers() {
                   </svg>
                 </button>
               ` : ''}
-              ${(m.slipQR && findDuplicateSlipOwner(m.slipQR, m.id)) ? `<span class="text-[9px] px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-extrabold shrink-0" title="สลิป QR ซ้ำกับสมาชิกคนอื่นในก๊วนนี้">⚠️ซ้ำ</span>` : ''}
+              ${(m.slipQR && findDuplicateSlipOwner(m.slipQR, m.id)) ? `<span class="text-[9px] px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-extrabold shrink-0" title="สลิป QR ซ้ำกับสมาชิกคนอื่นในทีมนี้">⚠️ซ้ำ</span>` : ''}
               ${!isPaid ? `
                 <button data-act="show-dyn-qr" data-idx="${idx}" class="text-amber-500 hover:text-amber-600 hover:scale-110 active:scale-95 transition-transform p-0.5" title="สแกน QR / จ่ายเงิน">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6">
@@ -2178,7 +2178,7 @@ function renderMembers() {
         patchOne(() => ({ isPaid: paid }));
       }
       else if (act === "del") {
-        if (!confirm(`ลบ "${target.name}" ออกจากก๊วน?`)) return;
+        if (!confirm(`ลบ "${target.name}" ออกจากทีม?`)) return;
         saveMembers(arr => arr.filter(m => m.id !== id));
         // ลบ receipt subcollection doc (best-effort)
         if (id && currentSessionId) deleteReceipt(currentSessionId, id);
@@ -2619,7 +2619,7 @@ async function txUpdateList(ref, field, mutate) {
   let before = null, written = null;
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
-    if (!snap.exists()) throw new Error("ไม่พบก๊วนนี้");
+    if (!snap.exists()) throw new Error("ไม่พบทีมนี้");
     const data = snap.data();
     before = data[field] || [];
     written = mutate([...before]);
@@ -2742,7 +2742,7 @@ async function restoreBackup(b, field) {
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists()) throw new Error("ไม่พบก๊วนนี้");
+      if (!snap.exists()) throw new Error("ไม่พบทีมนี้");
       const data = snap.data();
       // เก็บสำเนาของตอนนี้ไว้ก่อนเสมอ (ไม่สนรอบ 5 นาที)
       const slot = ((data.backupSlot ?? -1) + 1) % BACKUP_SLOTS;
@@ -2872,12 +2872,12 @@ async function handleDocSizeError(patch) {
   const removableCount = members.filter(m => m.isPaid && m.slipQR && m.slipImage).length;
 
   if (removableCount === 0) {
-    toast("⚠️ ก๊วนนี้มีข้อมูลเกิน 1 MB และไม่มีสลิปที่ verify ด้วย QR ให้ลบได้", 5000);
-    alert("⚠️ ขนาดข้อมูลก๊วนเกิน 1 MB\n\nไม่สามารถลบสลิปอัตโนมัติได้เพราะยังไม่มีสลิปที่ verify ด้วย QR\n\nวิธีแก้:\n• ลบสมาชิกที่ไม่จำเป็น\n• ลบเกมเก่าที่ไม่ใช้\n• ติดต่อ admin เพื่อย้ายไปก๊วนใหม่");
+    toast("⚠️ ทีมนี้มีข้อมูลเกิน 1 MB และไม่มีสลิปที่ verify ด้วย QR ให้ลบได้", 5000);
+    alert("⚠️ ขนาดข้อมูลทีมเกิน 1 MB\n\nไม่สามารถลบสลิปอัตโนมัติได้เพราะยังไม่มีสลิปที่ verify ด้วย QR\n\nวิธีแก้:\n• ลบสมาชิกที่ไม่จำเป็น\n• ลบเกมเก่าที่ไม่ใช้\n• ติดต่อ admin เพื่อย้ายไปทีมใหม่");
     return;
   }
 
-  const proceed = confirm(`⚠️ ขนาดข้อมูลก๊วนเกิน 1 MB\n\nระบบสามารถลดขนาดได้โดยลบรูปสลิป ${removableCount} รูป\n(เฉพาะคนที่ verify ด้วย QR แล้ว — ยังคงเก็บข้อมูล QR ไว้)\n\nดำเนินการลบและลองบันทึกใหม่?`);
+  const proceed = confirm(`⚠️ ขนาดข้อมูลทีมเกิน 1 MB\n\nระบบสามารถลดขนาดได้โดยลบรูปสลิป ${removableCount} รูป\n(เฉพาะคนที่ verify ด้วย QR แล้ว — ยังคงเก็บข้อมูล QR ไว้)\n\nดำเนินการลบและลองบันทึกใหม่?`);
   if (!proceed) {
     toast("⚠️ บันทึกไม่ได้ — ยกเลิกการลบสลิป", 4000);
     return;
@@ -2922,7 +2922,7 @@ const saveSessionNameModal = () => {
   localStorage.setItem("defaultLocation", loc);
   saveSession({ location: loc });
   closeSessionNameModal();
-  toast("✓ บันทึกชื่อก๊วนแล้ว");
+  toast("✓ บันทึกชื่อทีมแล้ว");
 };
 $("btnOpenSessionNameModal")?.addEventListener("click", openSessionNameModal);
 $("btnCancelSessionNameModal")?.addEventListener("click", closeSessionNameModal);
@@ -3005,7 +3005,7 @@ async function addMember() {
   const name = input.value.trim();
   if (!name) return;
   if ((currentSession.members || []).some(m => (m.name || "").toLowerCase() === name.toLowerCase())) {
-    toast(`มีชื่อ "${name}" ในก๊วนแล้ว`);
+    toast(`มีชื่อ "${name}" ในทีมแล้ว`);
     return;
   }
   const newId = uid();
@@ -3048,13 +3048,13 @@ $("btnCloseSession").addEventListener("click", () => {
 // Delete
 $("btnDeleteSession").addEventListener("click", async () => {
   if (isInManagerLinkView() || isManagerAuthed()) {
-    toast("เฉพาะ Admin เท่านั้นที่สามารถลบก๊วนได้");
+    toast("เฉพาะ Admin เท่านั้นที่สามารถลบทีมได้");
     return;
   }
-  if (!confirm("ลบก๊วนนี้ทิ้ง? (ไม่สามารถกู้คืนได้)")) return;
+  if (!confirm("ลบทีมนี้ทิ้ง? (ไม่สามารถกู้คืนได้)")) return;
   const deletingId = currentSessionId;
   try {
-    // Mark ว่าเป็น user-initiated delete (ป้องกัน toast "ไม่พบก๊วน" ที่ซ้ำซ้อน)
+    // Mark ว่าเป็น user-initiated delete (ป้องกัน toast "ไม่พบทีม" ที่ซ้ำซ้อน)
     recentlyDeletedSessionId = deletingId;
     setTimeout(() => {
       if (recentlyDeletedSessionId === deletingId) recentlyDeletedSessionId = null;
@@ -3067,7 +3067,7 @@ $("btnDeleteSession").addEventListener("click", async () => {
     // Cleanup listener ทันที (snapshot fire "ไม่มี" จะไม่ trigger logic)
     if (unsubscribeSession) { unsubscribeSession(); unsubscribeSession = null; }
     location.hash = "#/";
-    toast("ลบก๊วนแล้ว");
+    toast("ลบทีมแล้ว");
   } catch (err) {
     recentlyDeletedSessionId = null;
     toast("ลบไม่ได้: " + err.message);
@@ -3135,7 +3135,7 @@ function getNextUnusedShuttle(currentNums, excludeMatchId = editingMatchId) {
   return maxShuttle + 1;
 }
 
-// สนามที่เลือกไว้ล่าสุด — ใช้เป็นค่าเริ่มต้นของเกมถัดไป (ข้ามเกมที่ไม่ได้ระบุสนาม, สนามต้องยังอยู่ในก๊วน)
+// สนามที่เลือกไว้ล่าสุด — ใช้เป็นค่าเริ่มต้นของเกมถัดไป (ข้ามเกมที่ไม่ได้ระบุสนาม, สนามต้องยังอยู่ในทีม)
 function getLastUsedCourtId() {
   const matches = currentSession?.matches || [];
   const courts = currentSession?.courts || [];
@@ -3146,7 +3146,7 @@ function getLastUsedCourtId() {
   return "";
 }
 
-// ช่องเลือกสนามในป๊อปอัปจัดเกม (ไม่บังคับ) — ตัวเลือก = สนามที่เพิ่มไว้ในก๊วน
+// ช่องเลือกสนามในป๊อปอัปจัดเกม (ไม่บังคับ) — ตัวเลือก = สนามที่เพิ่มไว้ในทีม
 function populateMatchCourtSelect(selectedId) {
   const sel = $("fldMatchCourt");
   if (!sel) return;
@@ -3638,7 +3638,7 @@ function renderMatchDraft() {
   }
 
   // ----- Available players (รายการแนวตั้ง) -----
-  // คนที่จ่ายเงินแล้ว = "ออกจากก๊วน" → ไม่อยู่ใน pool ให้เลือกจัดเกมใหม่
+  // คนที่จ่ายเงินแล้ว = "ออกจากทีม" → ไม่อยู่ใน pool ให้เลือกจัดเกมใหม่
   // (ประวัติเกมเก่ายังมีชื่ออยู่ ไม่กระทบ — เพราะอ่านจาก currentSession.matches โดยตรง)
   const available = allMembers.filter(m => !matchDraftPlayers.includes(m.id) && !m.isPaid);
   const activeAvailable = available.filter(m => !m.isPaused && !m.hasLeft);
@@ -3713,7 +3713,7 @@ function renderMatchDraft() {
         restHtml = `<span class="text-slate-300 text-sm">—</span>`;
       } else if (lastIdx === -1) {
         // ยังไม่เคยลงเลย — พักมานานกว่าทุกคน
-        restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-400/35 whitespace-nowrap" title="ยังไม่เคยลงสนามในก๊วนนี้">⏳ รอ ${matchesCount}</span>`;
+        restHtml = `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-400/35 whitespace-nowrap" title="ยังไม่เคยลงสนามในทีมนี้">⏳ รอ ${matchesCount}</span>`;
       } else {
         const rested = matchesCount - 1 - lastIdx;
         if (rested === 0) {
@@ -4483,7 +4483,7 @@ $("paymentSlipInput")?.addEventListener("change", async (e) => {
 
     const dupOwner = qrData ? findDuplicateSlipOwner(qrData, targetId) : null;
     if (dupOwner) {
-      alert(`⚠️ ตรวจพบสลิป QR ซ้ำ!\n\nสลิปนี้ตรงกับสลิปของ "${dupOwner.name}" ในก๊วนนี้แล้ว\nกรุณาตรวจสอบกับแอดมินอีกครั้ง`);
+      alert(`⚠️ ตรวจพบสลิป QR ซ้ำ!\n\nสลิปนี้ตรงกับสลิปของ "${dupOwner.name}" ในทีมนี้แล้ว\nกรุณาตรวจสอบกับแอดมินอีกครั้ง`);
     }
 
     if (qrAmount !== null) {
@@ -4502,7 +4502,7 @@ $("paymentSlipInput")?.addEventListener("change", async (e) => {
   }
 });
 
-// 🛡️ Duplicate Slip Guard — เช็คว่ามีสมาชิกคนอื่นในก๊วนนี้ใช้ slipQR เดียวกันอยู่แล้วหรือไม่
+// 🛡️ Duplicate Slip Guard — เช็คว่ามีสมาชิกคนอื่นในทีมนี้ใช้ slipQR เดียวกันอยู่แล้วหรือไม่
 function findDuplicateSlipOwner(qrData, excludeMemberId) {
   const clean = (qrData || "").trim();
   if (!clean || !currentSession) return null;
@@ -4555,7 +4555,7 @@ async function openSlipViewer(memberId, memberName, legacySlipImage, slipQR, sli
   if (slipQR) {
     const dupOwner = findDuplicateSlipOwner(slipQR, memberId);
     const dupBanner = dupOwner
-      ? `<div class="mb-2 p-2 rounded-lg bg-rose-100 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 font-bold text-xs">🚨 ตรวจพบสลิป QR ซ้ำกับ "${escapeHtml(dupOwner.name)}" ในก๊วนนี้!</div>`
+      ? `<div class="mb-2 p-2 rounded-lg bg-rose-100 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 font-bold text-xs">🚨 ตรวจพบสลิป QR ซ้ำกับ "${escapeHtml(dupOwner.name)}" ในทีมนี้!</div>`
       : "";
     const amountBadge = (slipQRAmount !== null && slipQRAmount !== undefined)
       ? `<div class="mb-2 inline-block bg-emerald-200 dark:bg-emerald-800/50 text-emerald-900 dark:text-emerald-100 px-2 py-1 rounded font-bold text-sm">💰 ยอดในสลิป: ${Number(slipQRAmount).toFixed(2)} ฿ ✓</div>`
@@ -4708,7 +4708,7 @@ async function saveCameraScanResult(member, qrData, qrAmount) {
     ));
     const dupOwner = qrData ? findDuplicateSlipOwner(qrData, member.id) : null;
     if (dupOwner) {
-      alert(`⚠️ ระวัง! สลิปนี้ซ้ำกับ "${dupOwner.name}" ในก๊วนนี้\nกรุณาตรวจสอบสลิปอีกครั้ง`);
+      alert(`⚠️ ระวัง! สลิปนี้ซ้ำกับ "${dupOwner.name}" ในทีมนี้\nกรุณาตรวจสอบสลิปอีกครั้ง`);
     }
     const amountMsg = qrAmount !== null ? ` · ยอด ${qrAmount.toFixed(2)} ฿ ✓` : "";
     toast(`✓ ${member.name} จ่ายแล้ว${amountMsg}`);
@@ -4745,7 +4745,7 @@ async function setupJoinView(id) {
     // Subscribe to live updates immediately
     joinUnsubscribe = onSnapshot(ref, (docSnap) => {
       if (!docSnap.exists()) {
-        $("joinSessionName").textContent = "ไม่พบก๊วนนี้ หรือถูกลบไปแล้ว";
+        $("joinSessionName").textContent = "ไม่พบทีมนี้ หรือถูกลบไปแล้ว";
         $("joinFormSection").classList.add("hidden");
         return;
       }
@@ -4760,7 +4760,7 @@ async function setupJoinView(id) {
       }
       previousJoinMembers = currentMembers.map(m => ({ id: m.id }));
 
-      $("joinSessionName").textContent = s.location || "ก๊วนแบดมินตัน";
+      $("joinSessionName").textContent = s.location || "ทีมแบดมินตัน";
       $("joinSessionDate").textContent = s.date ? formatDate(s.date) : "";
 
       // 📍 Google Maps navigation button
@@ -4779,7 +4779,7 @@ async function setupJoinView(id) {
         }
       }
 
-      // Render courts info — ซ่อนเมื่อก๊วนปิดแล้ว (ไม่จำเป็นต้องดูสนามอีก)
+      // Render courts info — ซ่อนเมื่อทีมปิดแล้ว (ไม่จำเป็นต้องดูสนามอีก)
       const courtsSection = $("joinCourtsSection");
       const courtsListEl = $("joinCourtsList");
       const courts = (s.courts || []).filter(c => c.number || c.startTime || c.endTime);
@@ -4884,8 +4884,8 @@ async function setupJoinView(id) {
       }
 
       // Render members list
-      // - ปิดก๊วน: แสดงยอดเงิน + สถานะจ่าย (ไม่แสดงระดับมือ)
-      // - เปิดก๊วน: แสดงแค่ชื่อ (ไม่โชว์ยอด / ไม่แสดงระดับมือ)
+      // - ปิดทีม: แสดงยอดเงิน + สถานะจ่าย (ไม่แสดงระดับมือ)
+      // - เปิดทีม: แสดงแค่ชื่อ (ไม่โชว์ยอด / ไม่แสดงระดับมือ)
       $("joinMembersList").innerHTML = mems.map((m, idx) => {
         const isPaid = !!m.isPaid;
         const badgeSkill = '';
@@ -4929,7 +4929,7 @@ async function setupJoinView(id) {
           `;
         }
 
-        // เปิดก๊วน — แค่ชื่อ
+        // เปิดทีม — แค่ชื่อ
         return `
           <li class="flex items-center gap-2 py-1.5 border-b border-slate-100/50 dark:border-slate-800/50 last:border-0">
             <span class="text-emerald-500 text-xs shrink-0">●</span>
@@ -4984,13 +4984,13 @@ $("btnSubmitJoin").addEventListener("click", async () => {
 
     await runTransaction(db, async (transaction) => {
       const sfDoc = await transaction.get(ref);
-      if (!sfDoc.exists()) throw new Error("ไม่พบก๊วนนี้");
+      if (!sfDoc.exists()) throw new Error("ไม่พบทีมนี้");
 
       const s = sfDoc.data();
 
       // Guard: ถ้าปิดรับ/ปิด Court แล้ว ห้ามลงทะเบียนเพิ่ม (race condition safety)
       if (s.status === "closed") {
-        errorMsg = "🔒 ก๊วนนี้ปิดแล้ว — ไม่รับสมาชิกเพิ่ม";
+        errorMsg = "🔒 ทีมนี้ปิดแล้ว — ไม่รับสมาชิกเพิ่ม";
         return;
       }
       if (s.registrationClosed) {
@@ -5003,7 +5003,7 @@ $("btnSubmitJoin").addEventListener("click", async () => {
       // Prevent duplicate names
       const exists = members.some(m => (m.name || "").trim().toLowerCase() === name.toLowerCase());
       if (exists) {
-        errorMsg = `มีชื่อ "${name}" ในก๊วนแล้ว`;
+        errorMsg = `มีชื่อ "${name}" ในทีมแล้ว`;
         return;
       }
 
@@ -5029,7 +5029,7 @@ $("btnSubmitJoin").addEventListener("click", async () => {
     trackOwnSubmit(newId);
     addKnownMember(name); // จดจำชื่อในเครื่องของผู้เล่นไว้
     // (ตัด auto-invite ต่อการลงชื่อออก เพื่อประหยัด quota LINE — push เข้ากลุ่มนับตามจำนวนสมาชิก)
-    // ต้องการอัปเดตรายชื่อเข้ากลุ่ม ใช้ปุ่ม "LINE" ในหน้าก๊วนเอารอบเดียวแทน
+    // ต้องการอัปเดตรายชื่อเข้ากลุ่ม ใช้ปุ่ม "LINE" ในหน้าทีมเอารอบเดียวแทน
 
     // รีเซ็ตการเลือกฟอร์มลงชื่อหลังกดเข้าร่วมสำเร็จ
     currentJoinSkill = null;
@@ -5583,7 +5583,7 @@ $("btnExport").addEventListener("click", () => {
     ctx.fillStyle = isXmas ? "#faf5ff" : "#0f172a";
     ctx.font = "bold 22px " + FONT;
     ctx.textAlign = "center";
-    ctx.fillText((isXmas ? "🎄 " : "🏸 ") + (s.location || "สรุปก๊วน") + (isXmas ? " 🏸" : ""), W / 2, y);
+    ctx.fillText((isXmas ? "🎄 " : "🏸 ") + (s.location || "สรุปทีม") + (isXmas ? " 🏸" : ""), W / 2, y);
 
     y += 26;
     ctx.fillStyle = isXmas ? "#d8b4fe" : "#64748b";
@@ -5873,7 +5873,7 @@ $("fldBankQR").addEventListener("change", (e) => {
         saveGlobalDefaults({ bankQR: dataUrl })
       ]).then(() => {
         renderBankQR();
-        toast("อัปโหลด QR Code สำเร็จ — ใช้ได้ทุกก๊วน ✓");
+        toast("อัปโหลด QR Code สำเร็จ — ใช้ได้ทุกทีม ✓");
       });
     };
     img.src = evt.target.result;
@@ -5882,7 +5882,7 @@ $("fldBankQR").addEventListener("change", (e) => {
 });
 
 $("btnRemoveQR").addEventListener("click", () => {
-  if (!confirm("ต้องการลบรูป QR Code รับเงินใช่หรือไม่? (จะลบทั้งระบบ — ก๊วนใหม่จะไม่มี QR)")) return;
+  if (!confirm("ต้องการลบรูป QR Code รับเงินใช่หรือไม่? (จะลบทั้งระบบ — ทีมใหม่จะไม่มี QR)")) return;
   localStorage.removeItem("defaultBankQR");
   Promise.all([
     saveSession({ bankQR: null }),
@@ -5928,7 +5928,7 @@ $("btnDownloadQR").addEventListener("click", () => {
 // ============================================================
 // HISTORY VIEW
 // ============================================================
-// แสดงก๊วนล่าสุด 50 อัน — ก๊วนเก่ากว่านี้ยังอยู่ใน DB เข้าได้ผ่าน URL โดยตรง
+// แสดงทีมล่าสุด 50 อัน — ทีมเก่ากว่านี้ยังอยู่ใน DB เข้าได้ผ่าน URL โดยตรง
 const HISTORY_LIMIT = 50;
 
 async function loadHistory() {
@@ -5953,7 +5953,7 @@ async function loadHistory() {
 
 function renderSessionList(container, snap, isHome, isManager = false) {
   if (snap.empty) {
-    container.innerHTML = `<p class="text-slate-400 text-center py-6 text-sm">ยังไม่มีก๊วน${isHome ? " เริ่มก๊วนแรกได้เลย" : ""}</p>`;
+    container.innerHTML = `<p class="text-slate-400 text-center py-6 text-sm">ยังไม่มีทีม${isHome ? " เริ่มทีมแรกได้เลย" : ""}</p>`;
     return;
   }
 
@@ -6017,7 +6017,7 @@ function renderSessionList(container, snap, isHome, isManager = false) {
         <a href="#/${isManager ? 'm' : 'session'}/${d.id}" class="${cardClass}">
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1 min-w-0">
-              <div class="font-semibold truncate ${isClosed ? "text-emerald-900 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}">${escapeHtml(s.location || "ก๊วน")}</div>
+              <div class="font-semibold truncate ${isClosed ? "text-emerald-900 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}">${escapeHtml(s.location || "ทีม")}</div>
               <div class="text-xs ${isClosed ? "text-emerald-700/70 dark:text-emerald-400/70" : "text-slate-500 dark:text-slate-400"} mt-0.5">${formatDate(s.date)} · ${members.length} คน · ${totals.totalShuttles} ลูก</div>
               ${mapLine}
               ${courtLine}
@@ -6030,7 +6030,7 @@ function renderSessionList(container, snap, isHome, isManager = false) {
           ${unpaidListHtml}
         </a>
         ${isManager ? '' : `
-        <button data-quick-del="${d.id}" class="absolute top-3 right-2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-red-50 hover:text-red-500 transition-colors" title="ลบก๊วนนี้">
+        <button data-quick-del="${d.id}" class="absolute top-3 right-2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-red-50 hover:text-red-500 transition-colors" title="ลบทีมนี้">
           ✕
         </button>
         `}
@@ -6041,13 +6041,13 @@ function renderSessionList(container, snap, isHome, isManager = false) {
 
   container.querySelectorAll("button[data-quick-del]").forEach(btn => {
     btn.addEventListener("click", async () => {
-      if (!confirm("ต้องการลบก๊วนนี้ทิ้งใช่หรือไม่? (ไม่สามารถกู้คืนได้)")) return;
+      if (!confirm("ต้องการลบทีมนี้ทิ้งใช่หรือไม่? (ไม่สามารถกู้คืนได้)")) return;
       try {
         const delId = btn.dataset.quickDel;
         await deleteAllReceiptsForSession(delId);
         await deleteSessionBackups(delId);
         await deleteDoc(doc(db, "sessions", delId));
-        toast("ลบก๊วนแล้ว");
+        toast("ลบทีมแล้ว");
         if (isHome) loadRecentSessions();
         else loadHistory();
       } catch (err) {
@@ -6512,7 +6512,7 @@ async function loadPersonalStatsData(playerName, filterType) {
           </div>
         </div>`;
       };
-      // แสดง 10 ก๊วนล่าสุดก่อน ที่เหลือกด "ดูทั้งหมด"
+      // แสดง 10 ทีมล่าสุดก่อน ที่เหลือกด "ดูทั้งหมด"
       const HIST_PREVIEW = 10;
       const renderHist = (all) => {
         const list = all ? historyList : historyList.slice(0, HIST_PREVIEW);
@@ -6520,7 +6520,7 @@ async function loadPersonalStatsData(playerName, filterType) {
         if (historyList.length > HIST_PREVIEW) {
           html += all
             ? `<button id="psHistToggle" class="w-full py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">ย่อรายการ ▲</button>`
-            : `<button id="psHistToggle" class="w-full py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">ดูทั้งหมด (${historyList.length} ก๊วน) ▼</button>`;
+            : `<button id="psHistToggle" class="w-full py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">ดูทั้งหมด (${historyList.length} ทีม) ▼</button>`;
         }
         histContainer.innerHTML = html;
         $("psHistToggle")?.addEventListener("click", () => renderHist(!all));
@@ -6556,7 +6556,7 @@ async function loadPersonalStatsData(playerName, filterType) {
 // Suggestion แนะนำชื่อที่ "ใกล้เคียง" กับชื่อที่เลือกไว้ (รองรับไทย+อังกฤษ) จนกว่าจะไม่มีชื่อใกล้เคียง
 
 let allPlayerNamesCache = null;   // Set ของชื่อผู้เล่นทั้งหมด (local + cloud)
-let playerSkillCache = new Map(); // nameLower → ระดับมือล่าสุดที่เคยตั้ง (จำข้ามก๊วน)
+let playerSkillCache = new Map(); // nameLower → ระดับมือล่าสุดที่เคยตั้ง (จำข้ามทีม)
 let statsChips = [];              // ชื่อที่เลือกไว้ (display form)
 let statsSuggList = [];           // รายการ suggestion ปัจจุบัน (index-based เพื่อเลี่ยงปัญหา escaping)
 
@@ -6786,7 +6786,7 @@ async function loadPlayerProfiles() {
   const names = new Set(getKnownMembers());
   const skills = new Map();
   try {
-    // เรียงก๊วนใหม่→เก่า เพื่อให้ระดับมือจากก๊วนล่าสุดของแต่ละชื่อชนะ
+    // เรียงทีมใหม่→เก่า เพื่อให้ระดับมือจากทีมล่าสุดของแต่ละชื่อชนะ
     const snap = await getDocs(query(SESSIONS, orderBy("date", "desc")));
     snap.forEach(doc => {
       const s = doc.data();
@@ -6806,7 +6806,7 @@ async function loadPlayerProfiles() {
   playerSkillCache = skills;
 }
 
-// คืนระดับมือที่จำไว้ของชื่อนี้ (จากก๊วนก่อนๆ) — ไม่มี = null
+// คืนระดับมือที่จำไว้ของชื่อนี้ (จากทีมก่อนๆ) — ไม่มี = null
 function rememberedSkill(name) {
   if (!name) return null;
   return playerSkillCache.get(String(name).trim().toLowerCase()) || null;
@@ -7296,7 +7296,7 @@ function renderRankChips() {
   input.placeholder = rankChips.length ? "+ เพิ่มชื่อคนถัดไป…" : "พิมพ์ชื่อผู้เล่น เช่น Ball / บอล…";
   const st = rankCalcPlayer(rankChips, rankState?.year);
   $("rankEditPreview").textContent = rankChips.length
-    ? `แสดงชื่อ: ${rankShortestName(rankChips)} · ${st.sessions} ก๊วน · ${st.games} เกม · ${st.shuttles} ลูก · ${fmt(st.cost)} ฿`
+    ? `แสดงชื่อ: ${rankShortestName(rankChips)} · ${st.sessions} ทีม · ${st.games} เกม · ${st.shuttles} ลูก · ${fmt(st.cost)} ฿`
     : "";
   renderRankSuggestions();
 }
@@ -7859,7 +7859,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ============================================================
 // 🎨 Global App Theme Manager (Admin-only via BadCount Icon)
-// เก็บค่าใน Firestore settings/theme → เปลี่ยนพร้อมกันทั้งก๊วน
+// เก็บค่าใน Firestore settings/theme → เปลี่ยนพร้อมกันทั้งทีม
 // ============================================================
 (function initGlobalAppTheme() {
   const APP_THEME_KEY = "bc_app_theme";
@@ -7931,8 +7931,8 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         await setDoc(THEME_DOC_REF, { theme: nextTheme, updatedAt: Date.now() }, { merge: true });
         toast(nextTheme === "christmas-storyboard"
-          ? "🎄 เปิดธีม Christmas Neon Purple ให้ทั้งก๊วนแล้ว"
-          : "🏸 กลับมาใช้ธีมปกติให้ทั้งก๊วนแล้ว");
+          ? "🎄 เปิดธีม Christmas Neon Purple ให้ทั้งทีมแล้ว"
+          : "🏸 กลับมาใช้ธีมปกติให้ทั้งทีมแล้ว");
       } catch (err) {
         console.error("[Theme] save error:", err);
         applyAppTheme(prevTheme);
@@ -8180,7 +8180,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 2x2 Stat Tiles
     const tiles = [
-      { label: "ก๊วนที่เข้าร่วม", val: `${st.sessionsCount} ก๊วน`, emoji: "📅" },
+      { label: "ทีมที่เข้าร่วม", val: `${st.sessionsCount} ทีม`, emoji: "📅" },
       { label: "เกมที่ลงเล่น", val: `${st.gamesPlayed} เกม`, emoji: "🏸" },
       { label: "ลูกแบดที่ใช้", val: `${st.shuttlesUsed} ลูก`, emoji: "🪶" },
       { label: "รวมค่าใช้จ่าย", val: `${fmt(st.totalCost)} ฿`, emoji: "💰", highlight: true }
@@ -8224,7 +8224,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillStyle = "#faf5ff";
     ctx.font = "600 15px " + FONT;
     ctx.textAlign = "center";
-    ctx.fillText(`🔥 เฉลี่ย ${avgG} เกม / ก๊วน  ·  ~${Math.ceil(st.shuttlesUsed / 12)} หลอด`, W / 2, avgY + 33);
+    ctx.fillText(`🔥 เฉลี่ย ${avgG} เกม / ทีม  ·  ~${Math.ceil(st.shuttlesUsed / 12)} หลอด`, W / 2, avgY + 33);
 
     // Footer
     ctx.fillStyle = subColor;
@@ -8357,7 +8357,7 @@ document.addEventListener("DOMContentLoaded", () => {
     lastWrappedData = w;
 
     if (w.sessionsCount === 0) {
-      box.innerHTML = `<p class="text-slate-400 text-center py-8 text-sm">ยังไม่มีข้อมูลก๊วนในปี ${year}</p>`;
+      box.innerHTML = `<p class="text-slate-400 text-center py-8 text-sm">ยังไม่มีข้อมูลทีมในปี ${year}</p>`;
       exportBtn?.classList.add("hidden");
       return;
     }
@@ -8378,7 +8378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     box.innerHTML = `
       <div class="grid grid-cols-2 gap-2.5 text-center">
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-          <div class="text-[11px] text-slate-500 dark:text-slate-400">จำนวนก๊วน</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">จำนวนทีม</div>
           <div class="text-xl font-extrabold">${w.sessionsCount}</div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50">
@@ -8395,7 +8395,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </div>
       <div class="space-y-2 pt-1">
-        ${w.topAttendance ? awardRow("🦅", "ขาประจำแห่งปี (มาบ่อยสุด)", w.topAttendance.name, `${w.topAttendance.sessions} ก๊วน`) : ""}
+        ${w.topAttendance ? awardRow("🦅", "ขาประจำแห่งปี (มาบ่อยสุด)", w.topAttendance.name, `${w.topAttendance.sessions} ทีม`) : ""}
         ${w.topGames ? awardRow("🏸", "Iron Man (ตีเยอะเกมสุด)", w.topGames.name, `${w.topGames.games} เกม`) : ""}
         ${w.topSpender ? awardRow("💸", "สายเปย์แห่งปี", w.topSpender.name, `${fmt(w.topSpender.cost)} ฿`) : ""}
         ${w.bestDuo ? awardRow("🤝", "คู่หูแห่งปี (Best Duo)", `${w.bestDuo.names[0]} + ${w.bestDuo.names[1]}`, `${w.bestDuo.games} เกม`) : ""}
@@ -8476,11 +8476,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     ctx.fillStyle = subColor;
     ctx.font = "13px " + FONT;
-    ctx.fillText(`สรุปผลงานทั้งปีของก๊วนแบดมินตัน`, W / 2, 118);
+    ctx.fillText(`สรุปผลงานทั้งปีของทีมแบดมินตัน`, W / 2, 118);
 
     // 4 summary boxes
     const stats = [
-      ["ก๊วนทั้งหมด", `${w.sessionsCount} ก๊วน`],
+      ["ทีมทั้งหมด", `${w.sessionsCount} ทีม`],
       ["เกมที่ตีรวม", `${w.totalGames} เกม`],
       ["ลูกแบดรวม", `${w.totalShuttles} ลูก (~${w.totalTubes} หลอด)`],
       ["นักแบดรวม", `${w.uniquePlayers} คน`]
@@ -8509,7 +8509,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Awards list
     const awards = [];
-    if (w.topAttendance) awards.push(["🦅", "ขาประจำแห่งปี", w.topAttendance.name, `${w.topAttendance.sessions} ก๊วน`]);
+    if (w.topAttendance) awards.push(["🦅", "ขาประจำแห่งปี", w.topAttendance.name, `${w.topAttendance.sessions} ทีม`]);
     if (w.topGames) awards.push(["🏸", "Iron Man (ตีเยอะสุด)", w.topGames.name, `${w.topGames.games} เกม`]);
     if (w.topSpender) awards.push(["💸", "สายเปย์แห่งปี", w.topSpender.name, `${fmt(w.topSpender.cost)} ฿`]);
     if (w.bestDuo) awards.push(["🤝", "คู่หูแห่งปี (Best Duo)", `${w.bestDuo.names[0]} + ${w.bestDuo.names[1]}`, `${w.bestDuo.games} เกม`]);
@@ -9001,7 +9001,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if ($("fldAdminPromptpayId")) $("fldAdminPromptpayId").value = adminPromptpayId;
       if ($("fldAdminPromptpayType")) $("fldAdminPromptpayType").value = adminPromptpayType;
       closeClubSettings();
-      toast("✓ บันทึกค่าเริ่มต้นก๊วนลงคลาวด์แล้ว");
+      toast("✓ บันทึกค่าเริ่มต้นทีมลงคลาวด์แล้ว");
     } catch (err) {
       console.error("[ClubSettings] save failed:", err);
       toast("บันทึกไม่สำเร็จ: " + (err.message || err));
@@ -9019,7 +9019,7 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.disabled = true;
     btn.textContent = "⏳ กำลังตรวจสอบสลิปเก่า...";
     if (statusEl) {
-      statusEl.textContent = "กำลังสแกนก๊วนที่เก่ากว่า 30 วัน...";
+      statusEl.textContent = "กำลังสแกนทีมที่เก่ากว่า 30 วัน...";
       statusEl.classList.remove("hidden");
     }
 
@@ -9058,7 +9058,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const totalImgs = targets.reduce((sum, t) => sum + t.receiptCount + t.legacyCount, 0);
       if (!confirm(
         `🧹 ล้างรูปสลิปเก่ากว่า 30 วัน?\n\n` +
-        `• พบทั้งหมด ${targets.length} ก๊วน (${totalImgs} รูป)\n` +
+        `• พบทั้งหมด ${targets.length} ทีม (${totalImgs} รูป)\n` +
         `• ลบเฉพาะไฟล์รูปสลิปเพื่อประหยัดพื้นที่ & ความปลอดภัย PDPA\n` +
         `• ยอดเงิน, สถานะจ่ายแล้ว และข้อมูล QR ยังคงอยู่ครบ\n\n` +
         `ยืนยันการล้างรูปสลิป?`
@@ -9083,8 +9083,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
 
-      if (statusEl) statusEl.textContent = `✓ ล้างรูปสลิปแล้ว ${totalImgs} รูป จาก ${targets.length} ก๊วน`;
-      toast(`✓ ล้างรูปสลิปเก่าแล้ว ${totalImgs} รูป (${targets.length} ก๊วน)`, 3500);
+      if (statusEl) statusEl.textContent = `✓ ล้างรูปสลิปแล้ว ${totalImgs} รูป จาก ${targets.length} ทีม`;
+      toast(`✓ ล้างรูปสลิปเก่าแล้ว ${totalImgs} รูป (${targets.length} ทีม)`, 3500);
     } catch (err) {
       console.error("[PurgeSlips] error:", err);
       if (statusEl) statusEl.textContent = "❌ เกิดข้อผิดพลาด: " + (err.message || err);
@@ -9099,10 +9099,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const GUIDE_SLIDES = [
     {
       emoji: "🏸",
-      title: "1. เปิดก๊วน & ส่งลิงก์เชิญเพื่อน",
+      title: "1. เปิดทีม & ส่งลิงก์เชิญเพื่อน",
       points: [
         "กด <b>+ Open Court</b> (หรือ <b>สร้างกลุ่มอาทิตย์หน้า</b> เพื่อก๊อปปี้ตั้งค่าเดิม)",
-        "ใส่ชื่อก๊วน, สนาม, เวลา และลิงก์แผนที่ Google Maps (ตั้งค่าเริ่มต้นไว้ใน ⚙️ ตั้งค่าก๊วน ได้)",
+        "ใส่ชื่อทีม, สนาม, เวลา และลิงก์แผนที่ Google Maps (ตั้งค่าเริ่มต้นไว้ใน ⚙️ ตั้งค่าทีม ได้)",
         "กด <b>✉️ Invite</b> ส่งลิงก์เข้ากลุ่ม LINE — เพื่อนกดลงชื่อเองได้เลย <b>ไม่ต้องโหลดแอป</b>"
       ]
     },

@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.26.3">
+  <link rel="stylesheet" href="./premium.css?v=3.26.4">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -325,7 +325,7 @@
               <input id="fldDate" type="date"
                 class="bg-transparent focus:outline-none" />
               <!-- ปุ่ม LINE ซ่อนไว้ชั่วคราว (ประหยัดโควตา LINE) — handler ใน app.js ยังอยู่ ลบคอมเมนต์ครอบนี้ออกเพื่อใช้ใหม่
-              <button id="btnLineNotify" title="ส่งแจ้งก๊วนนี้เข้ากลุ่ม LINE"
+              <button id="btnLineNotify" title="ส่งแจ้งทีมนี้เข้ากลุ่ม LINE"
                 class="ml-auto shrink-0 bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold px-4 py-1.5 rounded-lg flex items-center justify-center transition-colors active:scale-95">
                 LINE
               </button>
@@ -558,7 +558,7 @@
           ✅ ปิด Court
         </button>
         <button id="btnDeleteSession"
-          class="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white px-4 py-3 rounded-xl font-bold border border-rose-500/80 shadow-md transition-all" title="ลบก๊วนนี้">
+          class="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white px-4 py-3 rounded-xl font-bold border border-rose-500/80 shadow-md transition-all" title="ลบทีมนี้">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
@@ -607,7 +607,7 @@
           🛡️
         </div>
         <h2 class="text-xl font-bold mb-2">Temporary Manager</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">กรุณาใส่ PIN 4 หลักเพื่อเข้าจัดการก๊วนนี้</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">กรุณาใส่ PIN 4 หลักเพื่อเข้าจัดการทีมนี้</p>
 
         <form id="managerPinForm" class="space-y-4">
           <input id="fldManagerPin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="◦ ◦ ◦ ◦"
@@ -621,7 +621,7 @@
         </form>
 
         <div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
-          <p class="text-xs text-slate-400">สิทธิ์การจัดการชั่วคราวจะหมดอายุภายใน 24 ชม.<br>หากลืม PIN กรุณาติดต่อ Admin ผู้สร้างก๊วน</p>
+          <p class="text-xs text-slate-400">สิทธิ์การจัดการชั่วคราวจะหมดอายุภายใน 24 ชม.<br>หากลืม PIN กรุณาติดต่อ Admin ผู้สร้างทีม</p>
         </div>
       </div>
     </section>
@@ -819,7 +819,7 @@
 
           <div class="grid grid-cols-2 gap-3 text-center">
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl">
-              <div class="text-sm text-slate-500 dark:text-slate-400 mb-1">ก๊วนที่เข้าร่วม</div>
+              <div class="text-sm text-slate-500 dark:text-slate-400 mb-1">ทีมที่เข้าร่วม</div>
               <div id="psSessions" class="text-2xl font-bold">0</div>
             </div>
             <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl">
@@ -947,9 +947,9 @@
                   <div class="text-[10px] text-slate-400">ลูก / เกม</div>
                 </div>
                 <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-                  <div class="text-[10px] text-slate-500 dark:text-slate-400">เฉลี่ย / ก๊วน</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400">เฉลี่ย / ทีม</div>
                   <div id="asBurnPerSession" class="text-sm font-extrabold mt-0.5">0.0</div>
-                  <div class="text-[10px] text-slate-400">ลูก / ก๊วน</div>
+                  <div class="text-[10px] text-slate-400">ลูก / ทีม</div>
                 </div>
               </div>
             </div>
@@ -957,10 +957,10 @@
         </div>
       </div>
 
-      <!-- ===== CLUB KITTY / WALLET (บัญชีกองกลางก๊วน) ===== -->
+      <!-- ===== CLUB KITTY / WALLET (บัญชีกองกลางทีม) ===== -->
       <div id="clubKittyCard" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-5 mb-4">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">🏦 กองกลางก๊วน (Club Wallet)</h3>
+          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">🏦 กองกลางทีม (Club Wallet)</h3>
           <span id="kittyBalance" class="text-lg font-extrabold text-emerald-600 tabular-nums">0.00 ฿</span>
         </div>
         <div class="grid grid-cols-12 gap-2 mb-3">
@@ -985,7 +985,7 @@
   <!-- ===== TOAST ===== -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg opacity-0 transition-opacity pointer-events-none z-50 text-sm"></div>
 
-  <!-- ===== CLUB SETTINGS MODAL (ตั้งค่าพื้นฐานก๊วน + ล้างสลิปเก่า 30 วัน) ===== -->
+  <!-- ===== CLUB SETTINGS MODAL (ตั้งค่าพื้นฐานทีม + ล้างสลิปเก่า 30 วัน) ===== -->
   <div id="clubSettingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-md w-full max-h-[88vh] overflow-y-auto shadow-xl border border-slate-100 dark:border-slate-700">
       <div class="flex items-center justify-between mb-3">
@@ -999,8 +999,8 @@
 
       <div class="space-y-2.5 text-xs">
         <label class="block">
-          <span class="font-semibold text-slate-600 dark:text-slate-400">ชื่อก๊วนเริ่มต้น</span>
-          <input id="csLocation" type="text" placeholder="เช่น Sunday Hey-Ha / ชื่อก๊วนของคุณ"
+          <span class="font-semibold text-slate-600 dark:text-slate-400">ชื่อทีมเริ่มต้น</span>
+          <input id="csLocation" type="text" placeholder="เช่น Sunday Hey-Ha / ชื่อทีมของคุณ"
             class="w-full mt-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:border-emerald-500 focus:outline-none" />
         </label>
 
@@ -1072,9 +1072,9 @@
           </label>
         </div>
 
-        <!-- 📅 วันตีประจำของก๊วน (Multi-day Recurring Schedule) -->
+        <!-- 📅 วันตีประจำของทีม (Multi-day Recurring Schedule) -->
         <div class="pt-1">
-          <span class="font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">📅 วันตีประจำของก๊วน (เลือกได้หลายวัน)</span>
+          <span class="font-semibold text-slate-600 dark:text-slate-400 block mb-1.5">📅 วันตีประจำของทีม (เลือกได้หลายวัน)</span>
           <div id="csRecurringDays" class="grid grid-cols-7 gap-1">
             <button type="button" data-rec-day="0" class="py-2 rounded-lg text-xs font-bold border transition-colors">อา</button>
             <button type="button" data-rec-day="1" class="py-2 rounded-lg text-xs font-bold border transition-colors">จ</button>
@@ -1084,7 +1084,7 @@
             <button type="button" data-rec-day="5" class="py-2 rounded-lg text-xs font-bold border transition-colors">ศ</button>
             <button type="button" data-rec-day="6" class="py-2 rounded-lg text-xs font-bold border transition-colors">ส</button>
           </div>
-          <p class="text-[10px] text-slate-400 mt-1">ใช้กับปุ่ม "สร้างกลุ่มรอบถัดไป" (ถ้าไม่เลือก = +7 วันจากก๊วนล่าสุด)</p>
+          <p class="text-[10px] text-slate-400 mt-1">ใช้กับปุ่ม "สร้างกลุ่มรอบถัดไป" (ถ้าไม่เลือก = +7 วันจากทีมล่าสุด)</p>
         </div>
       </div>
 
@@ -1099,7 +1099,7 @@
           <span class="text-xs font-bold text-slate-700 dark:text-slate-200">🧹 ประหยัดพื้นที่ & PDPA</span>
           <span class="text-[10px] text-slate-400">ลบเฉพาะไฟล์รูป</span>
         </div>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">ลบรูปสลิปโอนเงินของก๊วนที่เก่ากว่า 30 วัน (ยังเก็บยอดเงิน, สถานะจ่ายแล้ว และข้อมูล QR ไว้ครบ)</p>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">ลบรูปสลิปโอนเงินของทีมที่เก่ากว่า 30 วัน (ยังเก็บยอดเงิน, สถานะจ่ายแล้ว และข้อมูล QR ไว้ครบ)</p>
         <button id="btnPurgeOldSlips" type="button"
           class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50 transition-transform active:scale-95">
           🧹 ล้างรูปสลิปเก่ากว่า 30 วัน
@@ -1134,7 +1134,7 @@
     </div>
   </div>
 
-  <!-- ===== RECURRING SESSION PICKER MODAL (เลือกรอบถัดไปสำหรับก๊วนหลายวัน) ===== -->
+  <!-- ===== RECURRING SESSION PICKER MODAL (เลือกรอบถัดไปสำหรับทีมหลายวัน) ===== -->
   <div id="recurringPickerModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-sm w-full shadow-xl border border-slate-100 dark:border-slate-700">
       <div class="flex items-center justify-between mb-2">
@@ -1144,7 +1144,7 @@
         </h3>
         <button id="btnCloseRecurringPicker" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
       </div>
-      <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">เลือกวันที่ต้องการสร้าง (ก๊อปปี้สนาม/ราคา/แผนที่จากก๊วนล่าสุด)</p>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">เลือกวันที่ต้องการสร้าง (ก๊อปปี้สนาม/ราคา/แผนที่จากทีมล่าสุด)</p>
       <div id="recurringPickerList" class="space-y-2 mb-3"></div>
       <button id="btnCreateAllUpcomingWeek" type="button"
         class="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform mb-2">
@@ -1162,11 +1162,11 @@
     <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 max-w-sm w-full shadow-xl border border-slate-100 dark:border-slate-700">
       <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-3 flex items-center gap-1.5">
         <span>✏️</span>
-        <span>แก้ไขชื่อก๊วน</span>
+        <span>แก้ไขชื่อทีม</span>
       </h3>
 
       <label class="block mb-4">
-        <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">ชื่อก๊วน / สถานที่</span>
+        <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">ชื่อทีม / สถานที่</span>
         <input id="fldSessionNameModal" type="text" placeholder="ชื่อสถานที่ / สนาม"
           class="w-full mt-1 px-3 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none bg-white dark:bg-slate-900" />
       </label>
@@ -1273,7 +1273,7 @@
             💾 บันทึกเกม
           </button>
         </div>
-        <!-- เลือกสนาม (ไม่บังคับ) — ตัวเลือกมาจากสนามที่เพิ่มไว้ในก๊วน, ไม่มีสนาม = ซ่อน -->
+        <!-- เลือกสนาม (ไม่บังคับ) — ตัวเลือกมาจากสนามที่เพิ่มไว้ในทีม, ไม่มีสนาม = ซ่อน -->
         <select id="fldMatchCourt" class="hidden max-w-[11rem] text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500" title="เลือกสนามของเกมนี้ (ไม่บังคับ)">
           <option value="">🏟️ เลือกสนาม</option>
         </select>
@@ -1353,7 +1353,7 @@
   <div id="paymentModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm p-5 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-4">
-        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">💰 จ่ายค่าก๊วน</h3>
+        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">💰 จ่ายค่าทีม</h3>
         <button id="btnClosePaymentModal" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
       </div>
 
@@ -1680,7 +1680,7 @@
         <button id="btnCloseThemePicker" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
       </div>
       <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-        เลือกธีมที่ต้องการ — มีผลกับสมาชิกทุกคนในก๊วนพร้อมกันทันที
+        เลือกธีมที่ต้องการ — มีผลกับสมาชิกทุกคนในทีมพร้อมกันทันที
       </p>
       <div class="space-y-2.5">
         <button type="button" data-pick-theme="default" class="theme-option-btn w-full text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-3 transition-all active:scale-[0.99]">
@@ -1703,7 +1703,7 @@
     </div>
   </div>
 
-  <!-- ===== BADCOUNT WRAPPED MODAL (สรุปทั้งปีของก๊วน) ===== -->
+  <!-- ===== BADCOUNT WRAPPED MODAL (สรุปทั้งปีของทีม) ===== -->
   <div id="wrappedModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-5 relative border border-slate-100 dark:border-slate-700/50">
       <div class="flex justify-between items-center mb-3">
@@ -1711,7 +1711,7 @@
         <button id="btnCloseWrapped" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
       </div>
       <div class="flex items-center justify-between gap-2 mb-4">
-        <span class="text-xs text-slate-500 dark:text-slate-400">สรุปสถิติทั้งปีของก๊วน</span>
+        <span class="text-xs text-slate-500 dark:text-slate-400">สรุปสถิติทั้งปีของทีม</span>
         <select id="fldWrappedYear" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"></select>
       </div>
       <div id="wrappedContent" class="space-y-3">
@@ -1730,6 +1730,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.26.3"></script>
+  <script type="module" src="./app.js?v=3.26.4"></script>
 </body>
 </html>
