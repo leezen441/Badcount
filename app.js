@@ -6,7 +6,8 @@ import {
   initializeApp
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
-  initializeFirestore, collection, addDoc, doc, getDoc, setDoc, updateDoc,
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, addDoc, doc, getDoc, setDoc, updateDoc,
   deleteDoc, onSnapshot, query, orderBy, limit, getDocs, serverTimestamp,
   arrayUnion, runTransaction, deleteField, getDocFromServer
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -15,9 +16,16 @@ import { firebaseConfig } from "./firebase-config.js";
 
 // ---------- Init Firebase ----------
 const app = initializeApp(firebaseConfig);
-const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
-});
+let db;
+try {
+  db = initializeFirestore(app, {
+    experimentalAutoDetectLongPolling: true,
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+  });
+} catch (err) {
+  console.warn("[Firestore] Persistent cache unavailable, fallback to default:", err);
+  db = getFirestore(app);
+}
 const SESSIONS = collection(db, "sessions");
 
 // ============================================================
