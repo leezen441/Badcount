@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.20.4">
+  <link rel="stylesheet" href="./premium.css?v=3.20.5">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -73,202 +73,27 @@
     </div>
   </div>
 
-  <!-- ===== CHRISTMAS PURPLE MAGIC BACKDROP & ELEMENTS (Visual only, pointer-events: none) ===== -->
-  <div id="xmasBackdrop" class="xmas-backdrop hidden fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
-    <!-- Mid-Sky Purple Aurora Waves + Tiny Flying Reindeer Sleigh + Starbursts -->
-    <svg class="fixed inset-0 w-full h-full pointer-events-none" viewBox="0 0 430 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Layered Purple/Magenta Aurora Waves (like Ref 2) -->
-      <path d="M-20 310 Q105 265 220 305 T460 285 L460 920 L-20 920 Z" fill="rgba(168,85,247,0.09)"/>
-      <path d="M-20 430 Q120 385 245 430 T460 405 L460 920 L-20 920 Z" fill="rgba(217,70,239,0.09)"/>
-      <path d="M-20 575 Q115 535 230 570 T460 545 L460 920 L-20 920 Z" fill="rgba(232,121,249,0.08)"/>
-      <!-- Twinkling Golden Starbursts -->
-      <g stroke="#facc15" stroke-linecap="round" opacity="0.55">
-        <g transform="translate(82 225)" stroke-width="1.3">
-          <path d="M0 -14 L0 14 M-14 0 L14 0 M-9 -9 L9 9 M9 -9 L-9 9"/>
-        </g>
-        <g transform="translate(352 248)" stroke-width="1.1" opacity="0.75">
-          <path d="M0 -11 L0 11 M-11 0 L11 0 M-7 -7 L7 7 M7 -7 L-7 7"/>
-        </g>
-        <g transform="translate(330 220)" stroke-width="1" opacity="0.55">
-          <path d="M0 -7 L0 7 M-7 0 L7 0"/>
-        </g>
-      </g>
-      <!-- Tiny Santa & Reindeer Silhouette flying across purple sky -->
-      <g transform="translate(34 590) scale(0.85)" fill="rgba(20,9,38,0.42)">
-        <path d="M0 16 C4 12, 14 12, 22 14 L26 8 L30 14 L18 20 L4 20 Z"/>
-        <path d="M26 14 L82 10" stroke="rgba(245,196,81,0.35)" stroke-width="1"/>
-        <circle cx="48" cy="11" r="3.5"/><path d="M46 8 L44 3 M49 8 L51 4" stroke="rgba(20,9,38,0.42)" stroke-width="1.2"/>
-        <circle cx="65" cy="9.5" r="3.5"/><path d="M63 6.5 L61 2 M66 6.5 L68 3" stroke="rgba(20,9,38,0.42)" stroke-width="1.2"/>
-        <circle cx="82" cy="8" r="3.5"/><path d="M80 5 L78 1 M83 5 L85 2" stroke="rgba(20,9,38,0.42)" stroke-width="1.2"/>
-      </g>
-    </svg>
+  <!-- ===== CHRISTMAS NEON PURPLE ILLUSTRATED BACKDROP (Visual only, pointer-events: none) ===== -->
+  <div id="xmasBackdrop" class="xmas-backdrop hidden fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true"></div>
 
-    <!-- Top Pine Garland + Center Twin Golden Bells & Red Bow (anchored right under header) -->
-    <svg class="fixed top-[50px] left-0 right-0 w-full h-24 pointer-events-none" viewBox="0 0 430 96" preserveAspectRatio="xMidYMin slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Left & Right lush pine boughs -->
-      <g stroke-linecap="round" opacity="0.88">
-        <path d="M-10 4 Q55 36 148 16 Q185 8 215 16 Q245 8 282 16 Q375 36 440 4" stroke="#15803d" stroke-width="14"/>
-        <path d="M-10 6 Q55 34 148 15 Q185 7 215 15 Q245 7 282 15 Q375 34 440 6" stroke="#22c55e" stroke-width="6" stroke-dasharray="10 6"/>
-        <!-- Pine needle strokes -->
-        <path d="M18 18 L10 34 M38 24 L32 42 M62 28 L58 46 M88 26 L86 44 M118 22 L120 38 M312 22 L310 38 M342 26 L344 44 M368 28 L372 46 M392 24 L398 42 M412 18 L420 34" stroke="#4ade80" stroke-width="2" opacity="0.75"/>
-      </g>
-      <!-- Warm twinkling fairy bulbs in pine garland -->
-      <circle class="xmas-bulb xmas-bulb-2" cx="46" cy="22" r="3.5" fill="#fde047"/>
-      <circle class="xmas-bulb xmas-bulb-1" cx="102" cy="20" r="3.5" fill="#f43f5e"/>
-      <circle class="xmas-bulb xmas-bulb-3" cx="158" cy="14" r="3.2" fill="#e879f9"/>
-      <circle class="xmas-bulb xmas-bulb-3" cx="272" cy="14" r="3.2" fill="#e879f9"/>
-      <circle class="xmas-bulb xmas-bulb-1" cx="328" cy="20" r="3.5" fill="#f43f5e"/>
-      <circle class="xmas-bulb xmas-bulb-2" cx="384" cy="22" r="3.5" fill="#fde047"/>
-      <!-- Center Twin Golden Bells & Red Bow (like Ref 1 & 2) -->
-      <g transform="translate(215 18)" stroke-linejoin="round" stroke-linecap="round">
-        <!-- Left Bell -->
-        <path d="M-3 4 C-13 6, -21 16, -24 26 L-5 31 C-2 21, -2 12, -3 4 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="1.3"/>
-        <ellipse cx="-14.5" cy="28.5" rx="9.5" ry="3.2" transform="rotate(15 -14.5 28.5)" fill="#b45309" stroke="#fef08a" stroke-width="1"/>
-        <circle cx="-15" cy="30" r="2.6" fill="#fde047"/>
-        <!-- Right Bell -->
-        <path d="M3 4 C13 6, 21 16, 24 26 L5 31 C2 21, 2 12, 3 4 Z" fill="#fbbf24" stroke="#fef08a" stroke-width="1.3"/>
-        <ellipse cx="14.5" cy="28.5" rx="9.5" ry="3.2" transform="rotate(-15 14.5 28.5)" fill="#b45309" stroke="#fef08a" stroke-width="1"/>
-        <circle cx="15" cy="30" r="2.6" fill="#fde047"/>
-        <!-- Red Bow -->
-        <path d="M0 5 C-9 -4, -17 2, -11 9 C-6 11, -2 8, 0 5 Z" fill="#ef4444" stroke="#fecaca" stroke-width="1"/>
-        <path d="M0 5 C9 -4, 17 2, 11 9 C6 11, 2 8, 0 5 Z" fill="#dc2626" stroke="#fecaca" stroke-width="1"/>
-        <circle cx="0" cy="6" r="3.5" fill="#f87171"/>
-      </g>
-    </svg>
-
-    <!-- Top-Left Hanging Red Stocking with Candy Cane (like Ref 1) -->
-    <svg class="xmas-corner-left fixed top-[74px] left-1 w-20 h-28 pointer-events-none" viewBox="0 0 90 125" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <g class="xmas-sway" opacity="0.82">
-        <path d="M40 0 L40 36" stroke="#ef4444" stroke-width="2"/>
-        <!-- Candy cane sticking out -->
-        <path d="M46 38 L52 18 C54 11, 64 12, 62 20" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
-        <path d="M46 38 L52 18 C54 11, 64 12, 62 20" stroke="#ef4444" stroke-width="5" stroke-dasharray="4 4" stroke-linecap="round"/>
-        <!-- Stocking white cuff -->
-        <rect x="26" y="34" width="32" height="12" rx="4" fill="#fffaf0" stroke="#e2d8c8" stroke-width="1.2"/>
-        <!-- Red stocking body -->
-        <path d="M29 45 L55 45 L52 78 C51 90, 38 98, 25 94 C15 91, 14 78, 23 73 L29 69 Z" fill="#dc2626" stroke="#fca5a5" stroke-width="1.2"/>
-        <!-- White toe & heel -->
-        <path d="M20 75 C14 80, 15 90, 23 93 C28 91, 29 82, 24 75 Z" fill="#fffaf0" opacity="0.9"/>
-        <path d="M42 78 C49 77, 52 82, 50 88" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
-      </g>
-    </svg>
-
-    <!-- Top-Right Hanging Golden Star & Ornament Bauble (like Ref 2) -->
-    <svg class="xmas-corner-right fixed top-[72px] right-1 w-20 h-28 pointer-events-none" viewBox="0 0 90 125" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <g class="xmas-sway-alt" opacity="0.85">
-        <!-- Hanging golden star -->
-        <path d="M56 0 L56 44" stroke="#facc15" stroke-width="1.5" stroke-dasharray="3 2"/>
-        <path d="M56 44 L61 57 L75 58 L64 66 L68 80 L56 72 L44 80 L48 66 L37 58 L51 57 Z" fill="#fbbf24" stroke="#fef08a" stroke-width="1.3"/>
-        <!-- Hanging golden bauble -->
-        <path d="M24 0 L24 22" stroke="#f6efe4" stroke-width="1.2" stroke-dasharray="2 2"/>
-        <circle cx="24" cy="36" r="13" fill="rgba(245,158,11,0.55)" stroke="#fde047" stroke-width="1.4"/>
-        <path d="M13 35 Q24 42 35 35" stroke="#fef08a" stroke-width="1.3"/>
-        <circle cx="20" cy="31" r="3" fill="#fffaf0" opacity="0.45"/>
-      </g>
-    </svg>
-
-    <!-- Bottom Scene: Snowy Hill + Santa Sleigh + Snowman + Decorated Tree & Gifts (like Ref 1 & 2) -->
-    <svg class="xmas-bottom-scene fixed bottom-0 left-0 right-0 w-full h-36 pointer-events-none" viewBox="0 0 430 145" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Purple misty clouds + Snowy hill -->
-      <path d="M-10 116 Q105 92 225 114 Q340 132 440 100 L440 150 L-10 150 Z" fill="rgba(248,250,252,0.14)"/>
-      <path d="M-10 116 Q105 92 225 114 Q340 132 440 100" stroke="rgba(232,121,249,0.45)" stroke-width="1.8"/>
-      <!-- Left: Santa in Red/Gold Sleigh -->
-      <g transform="translate(14 66)" opacity="0.72">
-        <!-- Gold runner -->
-        <path d="M6 52 Q36 56 68 50 Q78 48 80 41" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M20 46 L18 53 M54 46 L56 52" stroke="#fbbf24" stroke-width="2"/>
-        <!-- Sleigh body -->
-        <path d="M12 28 C12 42, 22 47, 44 47 L64 47 C72 47, 74 38, 66 34 C56 34, 48 36, 40 30 L26 24 C18 22, 12 24, 12 28 Z" fill="#dc2626" stroke="#fbbf24" stroke-width="1.5"/>
-        <!-- Gift sack -->
-        <circle cx="24" cy="22" r="10" fill="#b91c1c" stroke="#fca5a5" stroke-width="1"/>
-        <!-- Santa -->
-        <circle cx="48" cy="18" r="6.5" fill="#fed7aa"/>
-        <path d="M42 20 C42 26, 54 26, 54 20 Z" fill="#ffffff"/>
-        <path d="M42 15 C44 8, 53 8, 56 14 Z" fill="#ef4444"/>
-        <circle cx="57" cy="13" r="2.2" fill="#ffffff"/>
-        <path d="M41 25 L55 25 L57 35 L40 35 Z" fill="#ef4444"/>
-      </g>
-      <!-- Snowman with Red Scarf -->
-      <g transform="translate(106 88)" opacity="0.72">
-        <circle cx="14" cy="30" r="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
-        <circle cx="14" cy="15" r="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
-        <path d="M7 10 C9 3, 19 3, 21 10 Z" fill="#16a34a"/>
-        <rect x="6" y="9" width="16" height="3" rx="1.5" fill="#f8fafc"/>
-        <path d="M7 21 Q14 25 21 21" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
-        <path d="M19 22 L23 28" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M14 15 L20 16" stroke="#f97316" stroke-width="1.8" stroke-linecap="round"/>
-      </g>
-      <!-- Right: Lush Decorated Christmas Tree + Gift Boxes -->
-      <g transform="translate(318 14)" opacity="0.78">
-        <!-- Tree trunk -->
-        <rect x="46" y="100" width="12" height="18" rx="2" fill="#78350f"/>
-        <!-- Tree tiers -->
-        <path d="M12 102 L52 54 L92 102 Z" fill="#15803d" stroke="#4ade80" stroke-width="1.2"/>
-        <path d="M20 76 L52 34 L84 76 Z" fill="#16a34a" stroke="#4ade80" stroke-width="1.2"/>
-        <path d="M28 52 L52 18 L76 52 Z" fill="#22c55e" stroke="#86efac" stroke-width="1.2"/>
-        <!-- Top Golden Star -->
-        <path d="M52 5 L55 13 L64 14 L57 19 L59 27 L52 22 L45 27 L47 19 L40 14 L49 13 Z" fill="#fbbf24" stroke="#fef08a" stroke-width="1"/>
-        <!-- Ornaments & garland -->
-        <path d="M35 44 Q52 52 69 44 M27 68 Q52 78 77 68 M20 92 Q52 102 84 92" stroke="#fde047" stroke-width="1.4" stroke-dasharray="3 3"/>
-        <circle cx="44" cy="40" r="2.8" fill="#ef4444"/>
-        <circle cx="60" cy="48" r="2.8" fill="#e879f9"/>
-        <circle cx="38" cy="66" r="3" fill="#fbbf24"/>
-        <circle cx="64" cy="70" r="3" fill="#ef4444"/>
-        <circle cx="48" cy="88" r="3" fill="#e879f9"/>
-        <circle cx="72" cy="92" r="3" fill="#fbbf24"/>
-      </g>
-      <!-- Wrapped Gift Boxes under the tree -->
-      <g transform="translate(274 102)" opacity="0.78">
-        <rect x="0" y="10" width="24" height="22" rx="2.5" fill="#dc2626" stroke="#fca5a5" stroke-width="1"/>
-        <path d="M12 10 L12 32 M0 20 L24 20" stroke="#fde047" stroke-width="2.4"/>
-        <rect x="28" y="14" width="20" height="18" rx="2.5" fill="#7c3aed" stroke="#e9d5ff" stroke-width="1"/>
-        <path d="M38 14 L38 32 M28 22 L48 22" stroke="#f0abfc" stroke-width="2.2"/>
-        <rect x="52" y="16" width="22" height="16" rx="2.5" fill="#16a34a" stroke="#bbf7d0" stroke-width="1"/>
-        <path d="M63 16 L63 32 M52 24 L74 24" stroke="#ef4444" stroke-width="2.2"/>
-      </g>
-    </svg>
-  </div>
-
-  <!-- Foreground gentle snow & neon-purple/gold sparkles (pointer-events: none) -->
+  <!-- Foreground gentle snow & subtle sparkles (pointer-events: none) -->
   <div id="xmasSnowOverlay" class="xmas-snow-overlay hidden fixed inset-0 pointer-events-none z-[35] overflow-hidden" aria-hidden="true">
-    <span class="xmas-flake xmas-flake-lg" style="left:4%;animation-duration:11s;animation-delay:0s;">❄</span>
-    <span class="xmas-flake xmas-flake-purple" style="left:11%;animation-duration:15s;animation-delay:-3s;">✦</span>
-    <span class="xmas-flake" style="left:18%;animation-duration:13s;animation-delay:-7s;">❅</span>
-    <span class="xmas-flake xmas-flake-gold" style="left:25%;animation-duration:16s;animation-delay:-2s;">✦</span>
-    <span class="xmas-flake xmas-flake-sm" style="left:31%;animation-duration:12s;animation-delay:-9s;">❄</span>
-    <span class="xmas-flake" style="left:39%;animation-duration:18s;animation-delay:-5s;">•</span>
-    <span class="xmas-flake xmas-flake-lg" style="left:46%;animation-duration:14s;animation-delay:-1s;">❄</span>
-    <span class="xmas-flake xmas-flake-purple" style="left:54%;animation-duration:17s;animation-delay:-11s;">✧</span>
-    <span class="xmas-flake xmas-flake-gold" style="left:61%;animation-duration:13s;animation-delay:-4s;">✦</span>
-    <span class="xmas-flake" style="left:68%;animation-duration:15s;animation-delay:-8s;">❄</span>
-    <span class="xmas-flake xmas-flake-sm" style="left:75%;animation-duration:12s;animation-delay:-6s;">•</span>
-    <span class="xmas-flake xmas-flake-lg" style="left:82%;animation-duration:16s;animation-delay:-10s;">❅</span>
-    <span class="xmas-flake xmas-flake-purple" style="left:89%;animation-duration:14s;animation-delay:-2s;">✦</span>
-    <span class="xmas-flake xmas-flake-gold" style="left:95%;animation-duration:17s;animation-delay:-5s;">❄</span>
-    <span class="xmas-flake xmas-flake-sm" style="left:15%;animation-duration:19s;animation-delay:-13s;">❄</span>
-    <span class="xmas-flake xmas-flake-sm" style="left:49%;animation-duration:20s;animation-delay:-15s;">•</span>
-    <span class="xmas-flake" style="left:78%;animation-duration:18s;animation-delay:-12s;">❄</span>
-    <span class="xmas-flake xmas-flake-sm" style="left:33%;animation-duration:21s;animation-delay:-14s;">❅</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:5%;animation-duration:13s;animation-delay:0s;">•</span>
+    <span class="xmas-flake" style="left:12%;animation-duration:16s;animation-delay:-4s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:20%;animation-duration:14s;animation-delay:-8s;">•</span>
+    <span class="xmas-flake xmas-flake-gold" style="left:28%;animation-duration:18s;animation-delay:-2s;">✦</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:36%;animation-duration:15s;animation-delay:-10s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:45%;animation-duration:19s;animation-delay:-6s;">•</span>
+    <span class="xmas-flake" style="left:54%;animation-duration:14s;animation-delay:-1s;">❄</span>
+    <span class="xmas-flake xmas-flake-purple" style="left:63%;animation-duration:17s;animation-delay:-11s;">✧</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:72%;animation-duration:15s;animation-delay:-5s;">•</span>
+    <span class="xmas-flake xmas-flake-gold" style="left:80%;animation-duration:16s;animation-delay:-9s;">✦</span>
+    <span class="xmas-flake" style="left:88%;animation-duration:13s;animation-delay:-3s;">❄</span>
+    <span class="xmas-flake xmas-flake-sm" style="left:94%;animation-duration:18s;animation-delay:-7s;">•</span>
   </div>
 
   <!-- HEADER -->
   <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40">
-    <!-- Hand-drawn Twinkling Fairy Lights Garland along bottom of header (Christmas theme only) -->
-    <svg class="xmas-header-lights hidden pointer-events-none" viewBox="0 0 420 22" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M0 3 Q35 14 70 3 Q105 14 140 3 Q175 14 210 3 Q245 14 280 3 Q315 14 350 3 Q385 14 420 3" stroke="#f6efe4" stroke-width="1.3" stroke-dasharray="4 2" opacity="0.55"/>
-      <circle class="xmas-bulb xmas-bulb-1" cx="18" cy="9" r="3.4" fill="#ef4444"/>
-      <circle class="xmas-bulb xmas-bulb-2" cx="52" cy="9" r="3.4" fill="#f5c451"/>
-      <circle class="xmas-bulb xmas-bulb-3" cx="88" cy="9" r="3.4" fill="#4ade80"/>
-      <circle class="xmas-bulb xmas-bulb-4" cx="122" cy="9" r="3.4" fill="#fffaf0"/>
-      <circle class="xmas-bulb xmas-bulb-1" cx="158" cy="9" r="3.4" fill="#ef4444"/>
-      <circle class="xmas-bulb xmas-bulb-2" cx="192" cy="9" r="3.4" fill="#f5c451"/>
-      <circle class="xmas-bulb xmas-bulb-3" cx="228" cy="9" r="3.4" fill="#4ade80"/>
-      <circle class="xmas-bulb xmas-bulb-4" cx="262" cy="9" r="3.4" fill="#fffaf0"/>
-      <circle class="xmas-bulb xmas-bulb-1" cx="298" cy="9" r="3.4" fill="#ef4444"/>
-      <circle class="xmas-bulb xmas-bulb-2" cx="332" cy="9" r="3.4" fill="#f5c451"/>
-      <circle class="xmas-bulb xmas-bulb-3" cx="368" cy="9" r="3.4" fill="#4ade80"/>
-      <circle class="xmas-bulb xmas-bulb-4" cx="402" cy="9" r="3.4" fill="#fffaf0"/>
-    </svg>
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2 font-bold text-lg">
         <button id="btnBrandTheme" type="button" class="relative p-0 m-0 bg-transparent border-0 flex items-center justify-center shrink-0 focus:outline-none" aria-label="BadCount">
@@ -1576,6 +1401,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.20.4"></script>
+  <script type="module" src="./app.js?v=3.20.5"></script>
 </body>
 </html>
