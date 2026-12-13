@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.26.2">
+  <link rel="stylesheet" href="./premium.css?v=3.26.3">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -205,7 +205,7 @@
             <span class="text-lg">📈</span> สถิติส่วนตัว
           </button>
           <button id="btnOpenClubSettings" type="button" class="bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 font-bold py-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 transition-transform active:scale-95 text-sm">
-            <span class="text-lg">⚙️</span> ตั้งค่าก๊วน
+            <span class="text-lg">⚙️</span> Club Settings
           </button>
           <button id="btnOpenQuickGuide" type="button" class="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold py-3 rounded-xl border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center gap-2 transition-transform active:scale-95 text-sm">
             <span class="text-lg">📖</span> คู่มือเริ่มต้น
@@ -991,7 +991,7 @@
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
           <span>⚙️</span>
-          <span>ตั้งค่าก๊วน (ซิงก์คลาวด์)</span>
+          <span>Club Settings (ซิงก์คลาวด์)</span>
         </h3>
         <button id="btnCloseClubSettings" type="button" class="text-slate-400 hover:text-slate-600 text-2xl leading-none px-1">&times;</button>
       </div>
@@ -1090,7 +1090,7 @@
 
       <div class="flex gap-2 mt-4">
         <button id="btnCancelClubSettings" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Cancel</button>
-        <button id="btnSaveClubSettings" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform">บันทึกค่าก๊วน</button>
+        <button id="btnSaveClubSettings" type="button" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 transition-transform">Save</button>
       </div>
 
       <!-- 🧹 PDPA / Storage Cleanup: ล้างรูปสลิปเก่ากว่า 30 วัน -->
@@ -1730,6 +1730,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.26.2"></script>
+  <script type="module" src="./app.js?v=3.26.3"></script>
 </body>
 </html>
