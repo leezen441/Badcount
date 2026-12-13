@@ -1126,6 +1126,7 @@ $("btnCreateSession").addEventListener("click", async () => {
                               ? localStorage.getItem("defaultLocation")
                               : "Sunday Hey-Ha / PuunPlus Sport Club";
     const defaultMapUrl = localStorage.getItem("defaultMapUrl") || "";
+    const defaultMapName = localStorage.getItem("defaultMapName") || "";
     const defaultCourtFee = parseFloat(localStorage.getItem("defaultCourtFee")) || 0;
     const defaultCourtFeeType = localStorage.getItem("defaultCourtFeeType") || "perPerson";
     const defaultShuttlePrice = parseFloat(localStorage.getItem("defaultShuttlePrice")) || 0;
@@ -1136,6 +1137,7 @@ $("btnCreateSession").addEventListener("click", async () => {
       date: todayISO(),
       location: defaultLocation,
       mapUrl: defaultMapUrl,
+      mapName: defaultMapName,
       courtFee: defaultCourtFee,
       courtFeeType: defaultCourtFeeType,
       shuttlePrice: defaultShuttlePrice,
@@ -1232,6 +1234,7 @@ $("btnCreateRecurring").addEventListener("click", async () => {
       date: nextSunday,
       location: last.location || "",
       mapUrl: last.mapUrl || localStorage.getItem("defaultMapUrl") || "",
+      mapName: last.mapName || localStorage.getItem("defaultMapName") || "",
       courtFee: last.courtFee || 0,
       courtFeeType: last.courtFeeType || "perPerson",
       shuttlePrice: last.shuttlePrice || 0,
@@ -1328,7 +1331,21 @@ function renderSession() {
   };
   setIfNotFocused($("fldLocation"), s.location);
   setIfNotFocused($("fldDate"), s.date);
-  setIfNotFocused($("fldMapUrl"), s.mapUrl || "");
+  const mapLabel = $("mapDisplayLabel");
+  if (mapLabel) {
+    const mName = (s.mapName || "").trim();
+    const mUrl = (s.mapUrl || "").trim();
+    if (mName) {
+      mapLabel.textContent = mName;
+      mapLabel.className = "text-slate-700 dark:text-slate-200 font-medium";
+    } else if (mUrl) {
+      mapLabel.textContent = mUrl;
+      mapLabel.className = "text-sky-600 dark:text-sky-400";
+    } else {
+      mapLabel.textContent = "แตะเพื่อใส่ลิงก์ Google Maps (ไม่บังคับ)";
+      mapLabel.className = "text-slate-400";
+    }
+  }
   setIfNotFocused($("fldCourtFee"), s.courtFee || "");
   setIfNotFocused($("fldCourtFeeType"), s.courtFeeType || "perPerson");
   setIfNotFocused($("fldShuttlePrice"), s.shuttlePrice || "");
@@ -2705,10 +2722,41 @@ $("fldLocation").addEventListener("input", e => {
   saveSession({ location: loc });
 });
 $("fldDate").addEventListener("change", e => saveSession({ date: e.target.value }));
-$("fldMapUrl")?.addEventListener("input", e => {
-  const url = e.target.value.trim();
-  localStorage.setItem("defaultMapUrl", url);
-  saveSession({ mapUrl: url });
+// 📍 Map Link Popup Modal handlers
+const openMapLinkModal = () => {
+  if (!currentSession) return;
+  if ($("fldMapModalName")) $("fldMapModalName").value = currentSession.mapName || "";
+  if ($("fldMapModalUrl")) $("fldMapModalUrl").value = currentSession.mapUrl || "";
+  $("mapLinkModal")?.classList.remove("hidden");
+  setTimeout(() => $("fldMapModalUrl")?.focus(), 40);
+};
+const closeMapLinkModal = () => $("mapLinkModal")?.classList.add("hidden");
+
+$("btnOpenMapModal")?.addEventListener("click", openMapLinkModal);
+$("btnCancelMapModal")?.addEventListener("click", closeMapLinkModal);
+$("mapLinkModal")?.addEventListener("click", e => {
+  if (e.target.id === "mapLinkModal") closeMapLinkModal();
+});
+$("btnCopyMapUrl")?.addEventListener("click", async () => {
+  const url = ($("fldMapModalUrl")?.value || "").trim();
+  if (!url) return toast("ยังไม่มีลิงก์ให้คัดลอก");
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("📋 คัดลอกลิงก์แผนที่แล้ว");
+  } catch {
+    const inp = $("fldMapModalUrl");
+    if (inp) { inp.select(); document.execCommand("copy"); }
+    toast("📋 คัดลอกลิงก์แผนที่แล้ว");
+  }
+});
+$("btnSaveMapModal")?.addEventListener("click", () => {
+  const mapName = ($("fldMapModalName")?.value || "").trim();
+  const mapUrl = ($("fldMapModalUrl")?.value || "").trim();
+  localStorage.setItem("defaultMapName", mapName);
+  localStorage.setItem("defaultMapUrl", mapUrl);
+  saveSession({ mapName, mapUrl });
+  closeMapLinkModal();
+  toast(mapUrl || mapName ? "📍 บันทึกลิงก์แผนที่แล้ว" : "ล้างลิงก์แผนที่แล้ว");
 });
 $("fldCourtFee").addEventListener("input", e => {
   const val = +e.target.value || 0;
@@ -4502,6 +4550,9 @@ async function setupJoinView(id) {
       const mapBtn = $("btnJoinMapLink");
       if (mapBtn) {
         const url = (s.mapUrl || "").trim();
+        const mName = (s.mapName || "").trim();
+        const lbl = $("joinMapLinkLabel");
+        if (lbl) lbl.textContent = mName ? `นำทางไป ${mName}` : "นำทางไปสนาม (Google Maps)";
         if (/^https?:\/\//i.test(url)) {
           mapBtn.href = url;
           mapBtn.classList.remove("hidden");
