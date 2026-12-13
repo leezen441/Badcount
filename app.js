@@ -172,7 +172,16 @@ function setupTestPromptPayModal() {
   const btnDownload = document.getElementById("btnDownloadTestQR");
   if (!btnOpen || !modal || !btnGen) return;
 
-  btnOpen.addEventListener("click", () => modal.classList.remove("hidden"));
+  // ย้าย modal ออกมาที่ body (พ้น stacking context z-10 ของ <main>) เพื่อให้ซ้อนทับ #clubSettingsModal (z-50) ได้จริง
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
+
+  btnOpen.addEventListener("click", () => {
+    const csId = (document.getElementById("csPromptpayId")?.value || "").trim();
+    const csType = document.getElementById("csPromptpayType")?.value;
+    if (csId && document.getElementById("testPpId")) document.getElementById("testPpId").value = csId;
+    if (csType && document.getElementById("testPpType")) document.getElementById("testPpType").value = csType;
+    modal.classList.remove("hidden");
+  });
   btnClose?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => {
     if (e.target.id === "testPromptPayModal") modal.classList.add("hidden");
