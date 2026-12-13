@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.20.2">
+  <link rel="stylesheet" href="./premium.css?v=3.20.3">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -272,11 +272,21 @@
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2 font-bold text-lg">
         <button id="btnBrandTheme" type="button" class="relative p-0 m-0 bg-transparent border-0 flex items-center justify-center shrink-0 focus:outline-none" aria-label="BadCount">
-          <svg viewBox="0 0 100 100" class="w-7 h-7 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg viewBox="0 0 100 100" class="w-7 h-7 shrink-0 overflow-visible" fill="none" xmlns="http://www.w3.org/2000/svg">
             <!-- Racket Handle (Thick diagonal line) -->
             <path d="M 22 78 L 38 62" stroke="var(--bc-primary)" stroke-width="9" stroke-linecap="round" fill="none" />
             <!-- Racket Head (Solid Circle) -->
             <circle cx="48" cy="52" r="18" fill="var(--bc-primary)" />
+            <!-- Integrated Santa Hat hugging the Racket Head (Christmas theme only) -->
+            <g class="xmas-hat-integrated">
+              <!-- Hat cone curving naturally off the racket head -->
+              <path d="M 30 46 C 28 24, 44 12, 60 22 C 48 21, 37 24, 24 30 C 20 32, 18 35, 19 37 C 24 34, 34 33, 56 36 Z" fill="#ef4444" />
+              <path d="M 30 46 C 31 27, 45 17, 58 24 C 54 27, 53 31, 56 36 Z" fill="#dc2626" />
+              <!-- Fluffy white fur cuff curving seamlessly around the racket head arc -->
+              <path d="M 27 45 Q 42 32 58 37" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" fill="none" />
+              <!-- Pom-pom tucked playfully on the left tip -->
+              <circle cx="19" cy="34" r="5.5" fill="#ffffff" />
+            </g>
             <!-- Shuttlecock (Abstract shape flying top-right) -->
             <g transform="translate(68, 32) rotate(45)">
               <!-- Cork base -->
@@ -284,12 +294,6 @@
               <!-- Feathers -->
               <path d="M -12 -12 L -6 4 L 6 4 L 12 -12 L 0 -6 Z" fill="var(--bc-primary)" />
             </g>
-          </svg>
-          <!-- Sketch Santa Hat (shown only in Christmas Storyboard theme) -->
-          <svg class="xmas-logo-hat hidden pointer-events-none" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M5 23 C8 11, 20 5, 31 12 C27 16, 25 20, 26 23 Z" fill="#dc2626" stroke="#f6efe4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M3 24 C10 21, 20 21, 28 24 C28 27, 25 28, 15 28 C6 28, 3 27, 3 24 Z" fill="#f6efe4" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/>
-            <circle cx="33" cy="13" r="3.4" fill="#f6efe4" stroke="#111827" stroke-width="1.3"/>
           </svg>
         </button>
         <a id="logoLink" href="#/" class="flex items-center font-bold text-lg">
@@ -1572,6 +1576,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.20.2"></script>
+  <script type="module" src="./app.js?v=3.20.3"></script>
 </body>
 </html>

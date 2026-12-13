@@ -798,16 +798,15 @@ html.theme-christmas #xmasSnowOverlay {
   100% { transform: translate3d(-12px, 104vh, 0) rotate(240deg); opacity: 0; }
 }
 
-/* Sketch Santa Hat perched on the BadCount icon */
-html.theme-christmas .xmas-logo-hat {
-  display: block !important;
-  position: absolute;
-  top: -9px;
-  right: -7px;
-  width: 22px;
-  height: 16px;
-  transform: rotate(12deg);
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
+/* Integrated Santa Hat inside BadCount SVG (hidden in default theme, seamless in Christmas theme) */
+.xmas-hat-integrated {
+  display: none;
+}
+html.theme-christmas .xmas-hat-integrated {
+  display: block;
+}
+html.theme-christmas #btnBrandTheme svg {
+  filter: drop-shadow(0 0 6px rgba(217, 70, 239, 0.55));
 }
 
 /* Header: Deep Cosmic Purple with Neon-Purple Glow + Twinkling Fairy Lights */
@@ -853,16 +852,17 @@ html.theme-christmas header.bg-emerald-600 #logoLink span:last-child::after {
   box-shadow: 0 0 8px #d946ef, 0 0 14px rgba(217, 70, 239, 0.85);
 }
 
-/* Translucent Plum Glass Cards with Neon-Purple Luminous Edge + Frosty Top Highlight */
+/* Translucent Plum Glass Cards blended with Storyboard Sketch border & Frosty Snow Cap */
 html.theme-christmas .bg-white,
 html.theme-christmas main section > div.bg-white,
 html.theme-christmas .dark\:bg-slate-800 {
   background-color: rgba(29, 13, 52, 0.84) !important;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(192, 132, 252, 0.34) !important;
+  border: 1.5px dashed rgba(216, 180, 254, 0.36) !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    3px 3px 0 rgba(217, 70, 239, 0.22),
     var(--bc-shadow-md) !important;
 }
 
