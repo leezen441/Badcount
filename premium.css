@@ -895,7 +895,7 @@ html.theme-christmas header.bg-emerald-600 #logoLink span:last-child::after {
   box-shadow: 0 0 8px #d946ef, 0 0 14px rgba(217, 70, 239, 0.85);
 }
 
-/* Sleek Translucent Plum Cards (NO backdrop-filter blur on scrolling cards — butter-smooth 120fps!) */
+/* Sleek Translucent Plum Cards with Frosty Snow-Rim Top Highlight (GPU-light, 120fps!) */
 html.theme-christmas .bg-white,
 html.theme-christmas main section > div.bg-white,
 html.theme-christmas .dark\:bg-slate-800 {
@@ -904,8 +904,9 @@ html.theme-christmas .dark\:bg-slate-800 {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(216, 180, 254, 0.28) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.42) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 2px 0 rgba(243, 232, 255, 0.22),
     0 10px 24px -8px rgba(8, 2, 18, 0.6) !important;
 }
 
@@ -919,7 +920,7 @@ html.theme-christmas .fixed.inset-0.bg-black\/50 > div {
     var(--bc-shadow-lg) !important;
 }
 
-/* Primary Theme Action Buttons: Luminous Neon Purple (replaces brand Neon Lime!) */
+/* Primary Theme Action Buttons: Luminous Neon Purple + GPU Shimmer Sweep */
 html.theme-christmas button.bg-emerald-600,
 html.theme-christmas .bg-emerald-600,
 html.theme-christmas #btnShareJoin,
@@ -931,6 +932,29 @@ html.theme-christmas #btnQR {
   border: 1px solid rgba(240, 171, 252, 0.65) !important;
   box-shadow: var(--bc-shadow-primary) !important;
   text-shadow: 0 1px 2px rgba(24, 6, 44, 0.45);
+  position: relative;
+  overflow: hidden;
+}
+
+html.theme-christmas button.bg-emerald-600::after,
+html.theme-christmas #btnShareJoin::after,
+html.theme-christmas #btnShare::after,
+html.theme-christmas #btnExport::after,
+html.theme-christmas #btnQR::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+  transform: translate3d(-140%, 0, 0);
+  will-change: transform;
+  animation: xmas-btn-shimmer 5.2s ease-in-out infinite;
+}
+
+@keyframes xmas-btn-shimmer {
+  0%, 74% { transform: translate3d(-140%, 0, 0); }
+  100%    { transform: translate3d(280%, 0, 0); }
 }
 
 html.theme-christmas button.bg-emerald-600:hover,
