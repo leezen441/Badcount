@@ -414,6 +414,7 @@ textarea:focus {
    TEXT STYLES & CONTRAST
    ============================================================ */
 /* Overriding text colors for maximum legibility */
+.text-slate-900 { color: var(--bc-ink) !important; }
 .text-slate-800 { color: var(--bc-ink) !important; }
 .text-slate-700 { color: var(--bc-ink-soft) !important; }
 .text-slate-600 { color: var(--bc-ink-soft) !important; }

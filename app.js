@@ -1338,7 +1338,7 @@ function renderSession() {
     const loc = (s.location || "").trim();
     if (loc) {
       nameDisplay.textContent = loc;
-      nameDisplay.className = "text-slate-900 dark:text-slate-100";
+      nameDisplay.className = "text-slate-800 dark:text-slate-100";
     } else {
       nameDisplay.textContent = "ชื่อสถานที่ / สนาม";
       nameDisplay.className = "text-slate-400";
@@ -2735,7 +2735,7 @@ const openSessionNameModal = () => {
   $("sessionNameModal")?.classList.remove("hidden");
   setTimeout(() => {
     const inp = $("fldSessionNameModal");
-    if (inp) { inp.focus(); inp.select(); }
+    if (inp) inp.focus();
   }, 40);
 };
 const closeSessionNameModal = () => $("sessionNameModal")?.classList.add("hidden");
@@ -7566,10 +7566,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function closeModalElement(modalId) {
+    const el = document.getElementById(modalId);
+    if (el && document.activeElement && el.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
     if (modalId === "cameraScanModal" && typeof closeCameraScan === "function") {
       try { closeCameraScan(); return; } catch (_) {}
     }
-    const el = document.getElementById(modalId);
     if (el && !el.classList.contains("hidden")) {
       el.classList.add("hidden");
     }
