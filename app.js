@@ -2050,15 +2050,19 @@ function fitMemberNameFonts(container) {
   buttons.forEach(btn => {
     btn.style.removeProperty("font-size");
     const avail = btn.clientWidth;
-    if (!avail || btn.scrollWidth <= avail + 1) return;
+    if (!avail || btn.scrollWidth <= avail) return;
     const basePx = parseFloat(getComputedStyle(btn).fontSize) || 15;
-    let px = Math.max(10, Math.floor((basePx * (avail / btn.scrollWidth)) * 10) / 10);
+    let px = Math.max(8.5, Math.floor((basePx * ((avail - 1) / btn.scrollWidth)) * 10) / 10);
     btn.style.setProperty("font-size", `${px}px`, "important");
-    for (let step = 0; step < 4 && btn.scrollWidth > btn.clientWidth + 1 && px > 10; step++) {
-      px = Math.max(10, Math.round((px - 0.5) * 10) / 10);
+    for (let step = 0; step < 16 && btn.scrollWidth > btn.clientWidth && px > 8.5; step++) {
+      px = Math.max(8.5, Math.round((px - 0.5) * 10) / 10);
       btn.style.setProperty("font-size", `${px}px`, "important");
     }
   });
+}
+
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => requestAnimationFrame(() => fitMemberNameFonts()));
 }
 
 let __fitNamesResizeTimer = null;
