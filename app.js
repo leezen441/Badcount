@@ -4722,26 +4722,25 @@ async function setupJoinView(id) {
         btnJoinAnother?.classList.remove("hidden");
       }
 
-      // Show/hide join form skill and team sections based on session settings
+      // ซ่อนระดับมือในหน้า Join / จ่ายเงิน เสมอ (ให้เห็นเฉพาะแอดมินในหน้า Session)
       const joinSkillSec = $("joinSkillSection");
       const joinBuddySec = $("joinBuddySection");
-      if (joinSkillSec) {
+      joinSkillSec?.classList.add("hidden");
+      if (joinBuddySec) {
         if (s.mode === "advance") {
-          joinSkillSec.classList.remove("hidden");
-          joinBuddySec?.classList.remove("hidden");
+          joinBuddySec.classList.remove("hidden");
           populateBuddyDropdown($("fldJoinBuddy"), null);
         } else {
-          joinSkillSec.classList.add("hidden");
-          joinBuddySec?.classList.add("hidden");
+          joinBuddySec.classList.add("hidden");
         }
       }
 
       // Render members list
-      // - ปิดก๊วน: แสดงยอดเงิน + สถานะจ่าย
-      // - เปิดก๊วน: แสดงแค่ชื่อ (ไม่โชว์ยอด)
+      // - ปิดก๊วน: แสดงยอดเงิน + สถานะจ่าย (ไม่แสดงระดับมือ)
+      // - เปิดก๊วน: แสดงแค่ชื่อ (ไม่โชว์ยอด / ไม่แสดงระดับมือ)
       $("joinMembersList").innerHTML = mems.map((m, idx) => {
         const isPaid = !!m.isPaid;
-        const badgeSkill = m.skill ? `<span class="text-[9px] px-1 py-0.25 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold rounded shrink-0">${m.skill}</span>` : '';
+        const badgeSkill = '';
         
         let badgeBuddy = '';
         const buddyMember = m.buddyId 
@@ -6766,7 +6765,7 @@ function openPlayerSettingsModal(idx, isAdminView) {
   const skillSec = $("playerModalSkillSection");
   const buddySec = $("playerModalBuddySection");
   
-  if (skillSec) skillSec.classList.remove("hidden");
+  if (skillSec) skillSec.classList.toggle("hidden", !isAdminView);
   if (buddySec) {
     buddySec.classList.remove("hidden");
     // Populate Buddy dropdown
