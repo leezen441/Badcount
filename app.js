@@ -4706,10 +4706,18 @@ $("btnSubmitJoin").addEventListener("click", async () => {
 
     // Show success with the added name
     const successNameEl = $("joinSuccessName");
-    if (successNameEl) successNameEl.textContent = `เพิ่ม "${name}" แล้ว 🎉`;
+    const isXmasJoin = document.documentElement.classList.contains("theme-christmas");
+    if (successNameEl) {
+      successNameEl.textContent = isXmasJoin
+        ? `🎄 เพิ่ม "${name}" แล้ว! เจอกันที่คอร์ดนะ ✨`
+        : `เพิ่ม "${name}" แล้ว 🎉`;
+    }
 
     $("joinFormSection").classList.add("hidden");
     $("joinSuccessSection").classList.remove("hidden");
+    if (isXmasJoin && typeof window.__bcXmasCelebrateJoin === "function") {
+      window.__bcXmasCelebrateJoin();
+    }
 
   } catch (e) {
     toast("ผิดพลาด: " + e.message);
@@ -5178,38 +5186,84 @@ $("btnExport").addEventListener("click", () => {
     H += 40;                          // footer
 
     // ===== Canvas =====
+    const isXmas = document.documentElement.classList.contains("theme-christmas");
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    // White background
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
+    // Calculate MVP (most games played today) for Christmas badge
+    const mvpIds = new Set();
+    if (isXmas && (s.matches || []).length > 0) {
+      const counts = {};
+      (s.matches || []).forEach(m => {
+        const pids = m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+        pids.forEach(pid => { counts[pid] = (counts[pid] || 0) + 1; });
+      });
+      const maxG = Math.max(0, ...Object.values(counts));
+      if (maxG > 0) {
+        Object.entries(counts).forEach(([pid, c]) => { if (c === maxG) mvpIds.add(pid); });
+      }
+    }
+
+    // Background
+    if (isXmas) {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, "#160929");
+      bgGrad.addColorStop(0.5, "#2a104c");
+      bgGrad.addColorStop(1, "#4d1766");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+      // Subtle festive golden bokeh & snow specks in corners
+      const specks = [
+        [44, 34, 2.2, "rgba(253,224,71,0.55)"], [92, 24, 1.5, "rgba(255,255,255,0.45)"],
+        [460, 28, 2.4, "rgba(253,224,71,0.55)"], [504, 46, 1.6, "rgba(232,121,249,0.55)"],
+        [32, 86, 1.5, "rgba(255,255,255,0.35)"], [512, 92, 1.8, "rgba(255,255,255,0.35)"],
+        [68, H - 36, 2, "rgba(232,121,249,0.4)"], [478, H - 42, 2.2, "rgba(253,224,71,0.45)"]
+      ];
+      specks.forEach(([sx, sy, sr, sc]) => {
+        ctx.fillStyle = sc;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Top accent gradient
     const topGrad = ctx.createLinearGradient(0, 0, W, 0);
-    topGrad.addColorStop(0, "#10b981");
-    topGrad.addColorStop(1, "#059669");
+    if (isXmas) {
+      topGrad.addColorStop(0, "#d946ef");
+      topGrad.addColorStop(0.55, "#a855f7");
+      topGrad.addColorStop(1, "#fbbf24");
+    } else {
+      topGrad.addColorStop(0, "#10b981");
+      topGrad.addColorStop(1, "#059669");
+    }
     ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, W, 6);
+    ctx.fillRect(0, 0, W, isXmas ? 7 : 6);
 
     // ===== Title =====
     let y = 52;
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = isXmas ? "#faf5ff" : "#0f172a";
     ctx.font = "bold 22px " + FONT;
     ctx.textAlign = "center";
-    ctx.fillText("🏸 " + (s.location || "สรุปก๊วน"), W / 2, y);
+    ctx.fillText((isXmas ? "🎄 " : "🏸 ") + (s.location || "สรุปก๊วน") + (isXmas ? " 🏸" : ""), W / 2, y);
 
     y += 26;
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = isXmas ? "#d8b4fe" : "#64748b";
     ctx.font = "13px " + FONT;
-    ctx.fillText(formatDate(s.date) + "  ·  " + members.length + " คน  ·  " + totals.totalShuttles + " ลูก", W / 2, y);
+    ctx.fillText(
+      formatDate(s.date) + "  ·  " + members.length + " คน  ·  " + totals.totalShuttles + " ลูก" + (isXmas ? "  ·  ✨ Merry Christmas" : ""),
+      W / 2, y
+    );
 
     y += 36;
 
     // ===== List header =====
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = isXmas ? "#c4b5fd" : "#94a3b8";
     ctx.font = "bold 11px " + FONT;
     ctx.textAlign = "left";
     ctx.fillText("รายชื่อ", PAD, y);
@@ -5218,7 +5272,7 @@ $("btnExport").addEventListener("click", () => {
 
     y += 8;
     ctx.beginPath();
-    ctx.strokeStyle = "#e2e8f0";
+    ctx.strokeStyle = isXmas ? "rgba(216,180,254,0.28)" : "#e2e8f0";
     ctx.lineWidth = 1;
     ctx.moveTo(PAD, y);
     ctx.lineTo(W - PAD, y);
@@ -5235,7 +5289,7 @@ $("btnExport").addEventListener("click", () => {
       const dotX = PAD + 7;
       const dotY = y - 6;
       if (isPaid) {
-        ctx.fillStyle = "#10b981";
+        ctx.fillStyle = isXmas ? "#22c55e" : "#10b981";
         ctx.beginPath();
         ctx.arc(dotX, dotY, 7, 0, Math.PI * 2);
         ctx.fill();
@@ -5249,23 +5303,24 @@ $("btnExport").addEventListener("click", () => {
         ctx.stroke();
         ctx.lineCap = "butt";
       } else {
-        ctx.strokeStyle = "#cbd5e1";
+        ctx.strokeStyle = isXmas ? "rgba(216,180,254,0.45)" : "#cbd5e1";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(dotX, dotY, 6, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Name
+      // Name (+ MVP Crown in Christmas theme)
       const nameX = PAD + 22;
-      ctx.fillStyle = isPaid ? "#94a3b8" : "#0f172a";
+      const displayName = (isXmas && mvpIds.has(m.id)) ? (m.name + " 👑") : m.name;
+      ctx.fillStyle = isPaid ? (isXmas ? "#a78bfa" : "#94a3b8") : (isXmas ? "#faf5ff" : "#0f172a");
       ctx.font = "18px " + FONT;
       ctx.textAlign = "left";
-      ctx.fillText(m.name, nameX, y);
+      ctx.fillText(displayName, nameX, y);
 
       if (isPaid) {
-        const tw = ctx.measureText(m.name).width;
-        ctx.strokeStyle = "#cbd5e1";
+        const tw = ctx.measureText(displayName).width;
+        ctx.strokeStyle = isXmas ? "rgba(167,139,250,0.6)" : "#cbd5e1";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(nameX, y - 6);
@@ -5274,7 +5329,7 @@ $("btnExport").addEventListener("click", () => {
       }
 
       // Price
-      ctx.fillStyle = isPaid ? "#10b981" : "#dc2626";
+      ctx.fillStyle = isPaid ? (isXmas ? "#4ade80" : "#10b981") : (isXmas ? "#fb7185" : "#dc2626");
       ctx.font = "bold 18px " + FONT;
       ctx.textAlign = "right";
       ctx.fillText(fmt(cost) + " ฿", W - PAD, y);
@@ -5282,7 +5337,7 @@ $("btnExport").addEventListener("click", () => {
       // Subtle row divider
       if (idx < members.length - 1) {
         ctx.beginPath();
-        ctx.strokeStyle = "#f1f5f9";
+        ctx.strokeStyle = isXmas ? "rgba(216,180,254,0.14)" : "#f1f5f9";
         ctx.lineWidth = 1;
         ctx.moveTo(PAD, y + 14);
         ctx.lineTo(W - PAD, y + 14);
@@ -5296,13 +5351,18 @@ $("btnExport").addEventListener("click", () => {
 
     // ===== Summary box =====
     const sumBoxY = y;
-    ctx.fillStyle = "#f0fdf4";
+    ctx.fillStyle = isXmas ? "rgba(15, 5, 30, 0.58)" : "#f0fdf4";
     roundRectPath(ctx, PAD, sumBoxY, innerW, summaryH, 12);
     ctx.fill();
+    if (isXmas) {
+      ctx.strokeStyle = "rgba(217, 70, 239, 0.5)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
 
     let sy = sumBoxY + 26;
     ctx.font = "14px " + FONT;
-    ctx.fillStyle = "#475569";
+    ctx.fillStyle = isXmas ? "#e9d5ff" : "#475569";
     ctx.textAlign = "left";
     ctx.fillText("ค่าคอร์ด", PAD + 18, sy);
     ctx.textAlign = "right";
@@ -5324,18 +5384,18 @@ $("btnExport").addEventListener("click", () => {
 
     sy += 16;
     ctx.beginPath();
-    ctx.strokeStyle = "#bbf7d0";
+    ctx.strokeStyle = isXmas ? "rgba(216,180,254,0.28)" : "#bbf7d0";
     ctx.lineWidth = 1;
     ctx.moveTo(PAD + 18, sy);
     ctx.lineTo(W - PAD - 18, sy);
     ctx.stroke();
 
     sy += 22;
-    ctx.fillStyle = "#065f46";
+    ctx.fillStyle = isXmas ? "#faf5ff" : "#065f46";
     ctx.font = "bold 16px " + FONT;
     ctx.textAlign = "left";
     ctx.fillText("รวมทั้งสิ้น", PAD + 18, sy);
-    ctx.fillStyle = "#059669";
+    ctx.fillStyle = isXmas ? "#f0abfc" : "#059669";
     ctx.font = "bold 20px " + FONT;
     ctx.textAlign = "right";
     ctx.fillText(fmt(totals.totalAll) + " ฿", W - PAD - 18, sy);
@@ -5345,7 +5405,7 @@ $("btnExport").addEventListener("click", () => {
     // ===== QR section =====
     if (qrImg) {
       y += 28;
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = isXmas ? "#faf5ff" : "#0f172a";
       ctx.font = "bold 14px " + FONT;
       ctx.textAlign = "center";
       ctx.fillText("📱 สแกน QR เพื่อโอนเงิน", W / 2, y);
@@ -5353,24 +5413,24 @@ $("btnExport").addEventListener("click", () => {
       y += 18;
       const qrX = (W - qrW) / 2;
 
-      // White frame around QR
+      // Pure white frame around QR (preserves quiet zone for all Thai bank apps)
       ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1;
-      roundRectPath(ctx, qrX - 8, y, qrW + 16, qrH + 16, 12);
+      ctx.strokeStyle = isXmas ? "rgba(240,171,252,0.55)" : "#e2e8f0";
+      ctx.lineWidth = isXmas ? 1.5 : 1;
+      roundRectPath(ctx, qrX - 10, y, qrW + 20, qrH + 20, 12);
       ctx.fill();
       ctx.stroke();
 
       // QR image (aspect-ratio preserved)
-      ctx.drawImage(qrImg, qrX, y + 8, qrW, qrH);
+      ctx.drawImage(qrImg, qrX, y + 10, qrW, qrH);
     }
 
     // ===== Footer =====
-    ctx.fillStyle = "#cbd5e1";
+    ctx.fillStyle = isXmas ? "#c4b5fd" : "#cbd5e1";
     ctx.font = "10px " + FONT;
     ctx.textAlign = "center";
     const ts = new Date().toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
-    ctx.fillText("สร้างด้วย BadCount  ·  " + ts, W / 2, H - 16);
+    ctx.fillText((isXmas ? "🎄 BadCount Christmas  ·  " : "สร้างด้วย BadCount  ·  ") + ts, W / 2, H - 16);
 
     // ===== Download =====
     const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
@@ -7539,6 +7599,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const DONE_COLORS = ["#fde047", "#e879f9", "#4ade80", "#ffffff"];
   const PAID_GLYPHS = ["★", "✦", "✧"];
   const PAID_COLORS = ["#fde047", "#fbbf24", "#fef08a", "#e879f9"];
+
+  // Expose Join Welcome Celebration hook for join submit handler
+  window.__bcXmasCelebrateJoin = () => {
+    if (!canAnimateXmas()) return;
+    const cx = Math.round(window.innerWidth / 2);
+    const cy = Math.round(Math.min(window.innerHeight * 0.38, 280));
+    spawnSnowGlobe(cx, cy);
+    setTimeout(spawnGoldShower, 140);
+  };
 
   let lastEmptyTapAt = 0;
   let lastEmptyTapX = 0;
