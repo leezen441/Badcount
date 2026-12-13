@@ -109,12 +109,11 @@ h1, h2, h3, h4 {
 
 header.bg-emerald-600 {
   background: #111317 !important; /* Premium Graphite-Black Background */
-  box-shadow:
-    inset 0 -1px 0 var(--bc-line),
-    0 10px 30px -10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.35) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid #20232b;
+  border: none !important;
+  outline: none !important;
   position: sticky;
   top: 0;
   z-index: 40;
@@ -194,7 +193,7 @@ main section > div.bg-white {
    ============================================================ */
 /* Primary Buttons (Lime Green with Dark Charcoal text for legibility) */
 button.bg-emerald-600,
-.bg-emerald-600 {
+:not(header).bg-emerald-600 {
   background: linear-gradient(180deg, var(--bc-primary) 0%, var(--bc-primary-hover) 100%) !important;
   color: #121315 !important; /* Bold, dark text for high contrast */
   font-weight: 700 !important;
@@ -206,14 +205,14 @@ button.bg-emerald-600,
 }
 
 button.bg-emerald-600:hover,
-.bg-emerald-600:hover {
+:not(header).bg-emerald-600:hover {
   filter: brightness(1.05);
   transform: translateY(-1px);
   box-shadow: 0 8px 20px -2px var(--bc-primary-glow);
 }
 
 button.bg-emerald-600:active,
-.bg-emerald-600:active {
+:not(header).bg-emerald-600:active {
   transform: translateY(0) scale(.98);
 }
 
@@ -852,11 +851,12 @@ html.theme-christmas .xmas-hat-integrated {
   50%      { opacity: 1;    transform: scale(1.25); }
 }
 
-/* Header: Deep Cosmic Purple with Neon-Purple Glow + Twinkling Fairy Lights */
+/* Header: Deep Cosmic Purple with subtle shadow (no outline/border box) */
 html.theme-christmas header.bg-emerald-600 {
   background: linear-gradient(180deg, rgba(22, 9, 41, 0.96) 0%, rgba(34, 12, 62, 0.94) 100%) !important;
-  border-bottom: 1.5px solid rgba(217, 70, 239, 0.55) !important;
-  box-shadow: 0 8px 26px -6px rgba(10, 3, 22, 0.75), 0 2px 16px -4px rgba(217, 70, 239, 0.4) !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: 0 8px 24px -6px rgba(10, 3, 22, 0.7) !important;
   overflow: visible !important;
 }
 
@@ -922,7 +922,7 @@ html.theme-christmas .fixed.inset-0.bg-black\/50 > div {
 
 /* Primary Theme Action Buttons: Luminous Neon Purple + GPU Shimmer Sweep */
 html.theme-christmas button.bg-emerald-600,
-html.theme-christmas .bg-emerald-600,
+html.theme-christmas :not(header).bg-emerald-600,
 html.theme-christmas #btnShareJoin,
 html.theme-christmas #btnShare,
 html.theme-christmas #btnExport,
