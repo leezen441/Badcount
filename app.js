@@ -1908,15 +1908,15 @@ function renderMembers() {
               <button data-act="edit-player" data-idx="${idx}" class="font-bold truncate text-left hover:text-emerald-600 transition-colors ${isPaid ? 'text-slate-400 dark:text-slate-500 line-through' : (hasLeft ? 'text-slate-500 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100')}" title="${pStats[m.id].games > 0 ? `ตี ${pStats[m.id].games} เกม • ล่าสุด: ${pStats[m.id].lastPartners.map(pid => members.find(x => x.id === pid)?.name || '?').join(', ')}` : 'ยังไม่ได้ลงสนาม'} - คลิกเพื่อตั้งค่าระดับมือ/Buddy">
                 ${escapeHtml(m.name)}
               </button>
-              ${pStats[m.id].games > 0
-                ? `<span class="hidden sm:inline text-[11px] text-slate-400 font-normal">(ตี ${pStats[m.id].games} เกม)</span>`
-                : `<span class="hidden sm:inline text-[11px] text-slate-300 font-normal">(ยังไม่ได้ลงสนาม)</span>`
-              }
+              ${m.skill ? `<span class="text-[9px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 font-extrabold rounded shrink-0">${m.skill}</span>` : ''}
             </div>
             
             <div class="flex flex-wrap items-center gap-1">
+              ${pStats[m.id].games > 0
+                ? `<span class="text-[10px] sm:text-[11px] text-slate-400 font-semibold">${pStats[m.id].games} เกม</span>`
+                : `<span class="text-[10px] sm:text-[11px] text-slate-300 font-semibold">ยังไม่เล่น</span>`
+              }
               ${hasLeft ? `<span class="text-[9px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold rounded shrink-0" title="เลิกเล่นแล้ว / กลับก่อน (ยังคำนวณค่าใช้จ่ายตามปกติ)">🏠 กลับก่อน</span>` : ''}
-              ${m.skill ? `<span class="text-[9px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 font-extrabold rounded shrink-0">${m.skill}</span>` : ''}
               ${(() => {
                 const buddy = m.buddyId 
                   ? members.find(x => x.id === m.buddyId) 
@@ -1929,10 +1929,6 @@ function renderMembers() {
               ${m.excludeAllShuttles ? `<span class="text-[9px] px-1.5 py-0.5 bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 font-extrabold rounded shrink-0">ฟรีค่าลูก</span>` : ''}
               ${(!m.excludeAllShuttles && m.shuttlesExcluded > 0) ? `<span class="text-[9px] px-1.5 py-0.5 bg-sky-50 dark:bg-sky-950/20 text-sky-600 dark:text-sky-400 font-extrabold rounded shrink-0">เว้น ${m.shuttlesExcluded} ลูก</span>` : ''}
               ${(m.manualFee !== undefined && m.manualFee !== null && m.manualFee !== "" && !isNaN(m.manualFee)) ? `<span class="text-[9px] px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 font-extrabold rounded shrink-0" title="กำหนดราคาคงที่เองโดยผู้ดูแล: ${m.manualFee} ฿">✍️ ${m.manualFee} ฿</span>` : ''}
-              ${pStats[m.id].games > 0
-                ? `<span class="inline sm:hidden text-[9px] text-slate-400 font-semibold">${pStats[m.id].games} เกม</span>`
-                : `<span class="inline sm:hidden text-[9px] text-slate-300 font-semibold">ยังไม่เล่น</span>`
-              }
             </div>
           </div>
           
