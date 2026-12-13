@@ -2267,24 +2267,22 @@ function renderMatches() {
            ${courtList.map(c => `<option value="${escapeHtml(c.id)}" ${m.courtId === c.id ? "selected" : ""}>🏟️ ${escapeHtml(c.number)}</option>`).join("")}
          </select>`
       : "";
-    // เกมที่ "จบแล้ว" → การ์ดขอบ+พื้นเขียว neon (สีเดียวกับปุ่มหลัก --bc-primary) ให้เห็นชัดว่าติ๊กแล้ว
+    // เกมที่ "จบแล้ว" → ใช้คลาส bc-match-done ให้สีการ์ดและปุ่ม Done ชัดเจนเข้ากับทุกธีม
     const rowBgClass = finished
-      ? ""
+      ? "bc-match-done"
       : "bg-slate-50 dark:bg-slate-900/50 border-slate-100 dark:border-slate-800";
-    const rowStyle = finished
-      ? "background: rgba(181, 247, 20, 0.14); border: 2px solid var(--bc-primary, #b5f714); box-shadow: 0 0 12px rgba(181, 247, 20, 0.25);"
-      : "";
+    const rowStyle = "";
     const titleClass = finished
-      ? "text-slate-400 dark:text-slate-500 line-through"
+      ? "text-slate-300 dark:text-slate-400 line-through"
       : "text-slate-700 dark:text-slate-300";
     const playersClass = finished
-      ? "text-emerald-700/60 dark:text-emerald-400/60"
+      ? "text-emerald-700/80 dark:text-emerald-300/85"
       : "text-emerald-700 dark:text-emerald-400";
 
-    // ปุ่ม "Done" (อยู่ใต้ตัวปรับลูก บรรทัดเดียวกับชื่อผู้เล่น) — จบแล้ว = พื้นเขียว neon, ยังไม่จบ = ขอบเขียว neon
+    // ปุ่ม "Done" — ใช้คลาส bc-done-btn เพื่อให้ฟอนต์สีขาวคมชัดและสอดคล้องกับธีม
     const doneButton = finished
-      ? `<button data-match-finish="${m.id}" class="shrink-0 px-3 py-1 rounded-lg text-[11px] font-extrabold tracking-wide transition-transform active:scale-95" style="background: var(--bc-primary, #b5f714); border: 1.5px solid var(--bc-primary, #b5f714); color: #121315;" title="เกมนี้จบแล้ว — กดเพื่อยกเลิก">✓ Done</button>`
-      : `<button data-match-finish="${m.id}" class="shrink-0 px-3 py-1 rounded-lg text-[11px] font-extrabold tracking-wide transition-transform active:scale-95" style="background: transparent; border: 1.5px solid var(--bc-primary, #b5f714); color: var(--bc-primary, #b5f714);" title="กดเมื่อเกมนี้จบแล้ว">Done</button>`;
+      ? `<button data-match-finish="${m.id}" class="bc-done-btn is-done shrink-0 px-3 py-1 rounded-lg text-[11px] font-extrabold tracking-wide transition-transform active:scale-95" title="เกมนี้จบแล้ว — กดเพื่อยกเลิก">✓ Done</button>`
+      : `<button data-match-finish="${m.id}" class="bc-done-btn is-pending shrink-0 px-3 py-1 rounded-lg text-[11px] font-extrabold tracking-wide transition-transform active:scale-95" title="กดเมื่อเกมนี้จบแล้ว">Done</button>`;
 
     return `
     <div class="${rowBgClass} p-3 rounded-xl border flex items-start justify-between gap-3 transition-colors" style="${rowStyle}">
