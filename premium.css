@@ -731,19 +731,15 @@ html.theme-christmas.dark {
   --bc-shadow-primary: 0 0 18px rgba(217, 70, 239, 0.55), 0 6px 18px -4px rgba(147, 51, 234, 0.55);
 }
 
-/* Ref-matched Purple-to-Magenta Winter Night Sky Background */
+/* Solid deep purple fallback on body (NO background-attachment:fixed — prevents mobile scroll jank!) */
 html.theme-christmas body {
-  background-color: #190a2e !important;
-  background-image:
-    radial-gradient(520px 360px at 50% 0%, rgba(168, 85, 247, 0.26), transparent 65%),
-    radial-gradient(480px 360px at 15% 88%, rgba(236, 72, 153, 0.28), transparent 65%),
-    radial-gradient(520px 380px at 88% 82%, rgba(217, 70, 239, 0.24), transparent 65%),
-    linear-gradient(180deg, #160929 0%, #2a104c 38%, #471664 72%, #6d2374 100%) !important;
-  background-attachment: fixed !important;
+  background-color: #160929 !important;
+  background-image: none !important;
+  background-attachment: scroll !important;
   color: var(--bc-ink) !important;
 }
 
-/* Show illustrated Christmas backdrop (anchored right below header) & gentle snowfall */
+/* Show illustrated Christmas backdrop (GPU-promoted fixed layer right below header) */
 html.theme-christmas #xmasBackdrop {
   display: block !important;
   top: 52px !important;
@@ -752,19 +748,23 @@ html.theme-christmas #xmasBackdrop {
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
+  transform: translateZ(0);
+  will-change: transform;
+  contain: strict;
 }
 html.theme-christmas #xmasSnowOverlay {
   display: block !important;
+  contain: strict;
 }
 
-/* Multi-depth snowflakes + neon-purple & gold sparkles */
+/* Lightweight GPU-composited snowflakes (no text-shadow for silky 60/120fps scroll) */
 .xmas-flake {
   position: absolute;
   top: -28px;
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 13px;
   user-select: none;
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+  will-change: transform, opacity;
   animation: xmas-snow-fall linear infinite;
 }
 .xmas-flake-sm {
@@ -772,18 +772,16 @@ html.theme-christmas #xmasSnowOverlay {
   color: rgba(243, 232, 255, 0.42);
 }
 .xmas-flake-lg {
-  font-size: 18px;
-  color: rgba(255, 255, 255, 0.65);
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.62);
 }
 .xmas-flake-gold {
   font-size: 12px;
   color: rgba(253, 224, 71, 0.72);
-  text-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
 }
 .xmas-flake-purple {
-  font-size: 13px;
+  font-size: 12px;
   color: rgba(232, 121, 249, 0.75);
-  text-shadow: 0 0 10px rgba(217, 70, 239, 0.85);
 }
 
 @keyframes xmas-snow-fall {
@@ -848,25 +846,24 @@ html.theme-christmas header.bg-emerald-600 #logoLink span:last-child::after {
   box-shadow: 0 0 8px #d946ef, 0 0 14px rgba(217, 70, 239, 0.85);
 }
 
-/* Sleek Frosted Plum Glass Cards (clean solid neon-purple rim, no cluttered dashed lines) */
+/* Sleek Translucent Plum Cards (NO backdrop-filter blur on scrolling cards — butter-smooth 120fps!) */
 html.theme-christmas .bg-white,
 html.theme-christmas main section > div.bg-white,
 html.theme-christmas .dark\:bg-slate-800 {
-  background-color: rgba(22, 9, 41, 0.74) !important;
+  background-color: rgba(24, 10, 44, 0.84) !important;
   background-image: none !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(216, 180, 254, 0.28) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 12px 32px -8px rgba(8, 2, 18, 0.65),
-    0 0 16px -6px rgba(217, 70, 239, 0.22) !important;
+    0 10px 24px -8px rgba(8, 2, 18, 0.6) !important;
 }
 
 html.theme-christmas .fixed.inset-0.bg-black\/50 > div {
-  background-color: rgba(24, 10, 44, 0.94) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: rgba(24, 10, 44, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(217, 70, 239, 0.5) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
