@@ -7472,30 +7472,130 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Interactive tap sparkle burst when Christmas theme is active (visual only)
+  // Interactive Christmas Animations (GPU-only, passive, zero impact on logic/layout)
+  const canAnimateXmas = () =>
+    document.documentElement.classList.contains("theme-christmas") &&
+    !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  function spawnBurst(x, y, glyphs, colors, count, spread, large) {
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement("span");
+      p.className = large ? "xmas-tap-sparkle xmas-burst-lg" : "xmas-tap-sparkle";
+      p.textContent = glyphs[i % glyphs.length];
+      p.style.left = x + "px";
+      p.style.top = y + "px";
+      p.style.color = colors[i % colors.length];
+      const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.45 - 0.22);
+      const dist = spread + Math.random() * spread;
+      p.style.setProperty("--dx", `${Math.round(Math.cos(angle) * dist)}px`);
+      p.style.setProperty("--dy", `${Math.round(Math.sin(angle) * dist - 10)}px`);
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), large ? 820 : 680);
+    }
+  }
+
+  function spawnGoldShower() {
+    const glyphs = ["★", "✦", "❄", "✧"];
+    const colors = ["#fde047", "#fbbf24", "#e879f9", "#ffffff"];
+    for (let i = 0; i < 14; i++) {
+      const d = document.createElement("span");
+      d.className = "xmas-gold-drop";
+      d.textContent = glyphs[i % glyphs.length];
+      d.style.left = (6 + (i * 6.5) + (Math.random() * 3 - 1.5)) + "%";
+      d.style.color = colors[i % colors.length];
+      d.style.animationDelay = (i * 45) + "ms";
+      d.style.setProperty("--drift", `${Math.round(Math.random() * 50 - 25)}px`);
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 1600 + i * 45);
+    }
+  }
+
+  function spawnSnowGlobe(x, y) {
+    const glyphs = ["❄", "❅", "✦", "•", "✧"];
+    const colors = ["#ffffff", "#f5d0fe", "#e879f9", "#fde047"];
+    for (let i = 0; i < 16; i++) {
+      const f = document.createElement("span");
+      f.className = "xmas-globe-flake";
+      f.textContent = glyphs[i % glyphs.length];
+      f.style.left = x + "px";
+      f.style.top = y + "px";
+      f.style.color = colors[i % colors.length];
+      const angle = (Math.PI * 2 * i) / 16 + (Math.random() * 0.35 - 0.17);
+      const r1 = 36 + Math.random() * 52;
+      const gx = Math.round(Math.cos(angle) * r1);
+      const gy = Math.round(Math.sin(angle) * r1 - 32);
+      f.style.setProperty("--gx", `${gx}px`);
+      f.style.setProperty("--gy", `${gy}px`);
+      f.style.setProperty("--gx2", `${Math.round(gx * 1.25 + (Math.random() * 24 - 12))}px`);
+      f.style.setProperty("--gy2", `${gy + 65 + Math.round(Math.random() * 35)}px`);
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 1500);
+    }
+  }
+
   const SPARKLE_GLYPHS = ["❄", "✦", "❅", "✧"];
   const SPARKLE_COLORS = ["#e879f9", "#fde047", "#ffffff", "#c084fc"];
+  const DONE_GLYPHS = ["★", "✦", "❄", "✧"];
+  const DONE_COLORS = ["#fde047", "#e879f9", "#4ade80", "#ffffff"];
+  const PAID_GLYPHS = ["★", "✦", "✧"];
+  const PAID_COLORS = ["#fde047", "#fbbf24", "#fef08a", "#e879f9"];
+
+  let lastEmptyTapAt = 0;
+  let lastEmptyTapX = 0;
+  let lastEmptyTapY = 0;
+
   document.addEventListener("pointerdown", (e) => {
-    if (!document.documentElement.classList.contains("theme-christmas")) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const target = e.target && e.target.closest ? e.target.closest("button, a") : null;
-    if (!target || target.disabled) return;
+    if (!canAnimateXmas()) return;
     const x = e.clientX;
     const y = e.clientY;
     if (!x && !y) return;
-    for (let i = 0; i < 5; i++) {
-      const p = document.createElement("span");
-      p.className = "xmas-tap-sparkle";
-      p.textContent = SPARKLE_GLYPHS[i % SPARKLE_GLYPHS.length];
-      p.style.left = x + "px";
-      p.style.top = y + "px";
-      p.style.color = SPARKLE_COLORS[i % SPARKLE_COLORS.length];
-      const angle = (Math.PI * 2 * i) / 5 + (Math.random() * 0.5 - 0.25);
-      const dist = 18 + Math.random() * 18;
-      p.style.setProperty("--dx", `${Math.round(Math.cos(angle) * dist)}px`);
-      p.style.setProperty("--dy", `${Math.round(Math.sin(angle) * dist - 8)}px`);
-      document.body.appendChild(p);
-      setTimeout(() => p.remove(), 680);
+
+    const el = e.target;
+    const doneBtn = el?.closest ? el.closest("button[data-match-finish]") : null;
+    if (doneBtn && !doneBtn.disabled) {
+      // Only celebrate when marking a match as Done (not when un-finishing)
+      if (!doneBtn.textContent.includes("✓")) {
+        spawnBurst(x, y, DONE_GLYPHS, DONE_COLORS, 10, 28, true);
+      } else {
+        spawnBurst(x, y, SPARKLE_GLYPHS, SPARKLE_COLORS, 5, 18, false);
+      }
+      return;
+    }
+
+    const paidBtn = el?.closest ? el.closest('button[data-act="toggle-paid"]') : null;
+    if (paidBtn && !paidBtn.disabled) {
+      const markingPaid = !paidBtn.classList.contains("bg-emerald-500");
+      if (markingPaid) {
+        spawnBurst(x, y, PAID_GLYPHS, PAID_COLORS, 8, 24, true);
+        // If this was the last unpaid member in the session -> trigger Golden Star Shower!
+        const mems = currentSession?.members || [];
+        const unpaidLeft = mems.filter((m) => !m.isPaid).length;
+        if (mems.length > 0 && unpaidLeft === 1) {
+          setTimeout(spawnGoldShower, 160);
+        }
+      } else {
+        spawnBurst(x, y, SPARKLE_GLYPHS, SPARKLE_COLORS, 4, 16, false);
+      }
+      return;
+    }
+
+    const interactive = el?.closest ? el.closest("button, a, input, select, textarea, label") : null;
+    if (interactive) {
+      if (!interactive.disabled && (interactive.tagName === "BUTTON" || interactive.tagName === "A")) {
+        spawnBurst(x, y, SPARKLE_GLYPHS, SPARKLE_COLORS, 5, 18, false);
+      }
+      return;
+    }
+
+    // Double-tap on empty space -> Snow Globe Swirl!
+    const now = Date.now();
+    if (now - lastEmptyTapAt < 340 && Math.hypot(x - lastEmptyTapX, y - lastEmptyTapY) < 46) {
+      lastEmptyTapAt = 0;
+      spawnSnowGlobe(x, y);
+    } else {
+      lastEmptyTapAt = now;
+      lastEmptyTapX = x;
+      lastEmptyTapY = y;
     }
   }, { passive: true });
 })();
