@@ -1013,6 +1013,10 @@ const navBackBtn = $("navBack");
 if (navBackBtn) {
   navBackBtn.addEventListener("click", (e) => {
     e.preventDefault();
+    // ถ้ามี popup/modal เปิดอยู่ → ปิด popup ก่อน ไม่ย้อนหน้าด้านหลัง
+    if (typeof window.__bcCloseTopModal === "function" && window.__bcCloseTopModal()) {
+      return;
+    }
     if (appHashHistory.length > 1) {
       appHashHistory.pop(); // remove current
       const prev = appHashHistory.pop(); // get previous
@@ -7533,24 +7537,29 @@ document.addEventListener("DOMContentLoaded", () => {
 // 📱 Android Hardware Back Button Modal Closing Integration
 // ============================================================
 (function() {
-  const modalIds = [
+  // รวบรวมทุก popup/modal อัตโนมัติ (ทุก element ที่ id ลงท้ายด้วย Modal) ไม่พลาดแม้เพิ่ม modal ใหม่ในอนาคต
+  const explicitModalIds = [
     "testPromptPayModal",
     "iosInstallModal",
+    "sessionNameModal",
+    "mapLinkModal",
     "qrModal",
     "matchModal",
     "paymentModal",
     "slipViewerModal",
     "cameraScanModal",
+    "rankEditModal",
     "playerSettingsModal",
     "pauseMembersModal",
+    "backupsModal",
     "statsModal",
     "auditLogModal",
     "themePickerModal",
     "wrappedModal"
   ];
 
-  // เก็บลำดับ Modals ที่เปิดอยู่ (เพื่อใช้เวลา Hashเปลี่ยน หรือปิดตามลำดับ LIFO ในเคสอื่นๆ)
   let openModalsStack = [];
+  let closingFromPopstate = false;
 
   function updateBodyScrollLock() {
     if (openModalsStack.length > 0) {
@@ -7559,6 +7568,24 @@ document.addEventListener("DOMContentLoaded", () => {
       document.body.classList.remove("modal-open");
     }
   }
+
+  function closeModalElement(modalId) {
+    if (modalId === "cameraScanModal" && typeof closeCameraScan === "function") {
+      try { closeCameraScan(); return; } catch (_) {}
+    }
+    const el = document.getElementById(modalId);
+    if (el && !el.classList.contains("hidden")) {
+      el.classList.add("hidden");
+    }
+  }
+
+  // Expose helper ให้ปุ่ม Back บน Header ปิด popup บนสุดก่อนย้อนหน้า
+  window.__bcCloseTopModal = () => {
+    if (openModalsStack.length === 0) return false;
+    const topId = openModalsStack[openModalsStack.length - 1];
+    closeModalElement(topId);
+    return true;
+  };
 
   // มอนิเตอร์การเปิด-ปิด Modals ด้วย MutationObserver
   const observer = new MutationObserver((mutations) => {
@@ -7572,12 +7599,11 @@ document.addEventListener("DOMContentLoaded", () => {
           // Modal ถูกเปิด!
           if (!openModalsStack.includes(modalId)) {
             openModalsStack.push(modalId);
-            console.log(`[ModalHistory] Opened: ${modalId}, stack:`, openModalsStack);
             updateBodyScrollLock();
-            
-            // เช็คว่าประวัติศาสตร์ปัจจุบันไม่ได้มีสถานะของ Modal ตัวนี้อยู่ก่อนแล้ว เพื่อป้องกันการ push ซ้ำ
-            if (!history.state || history.state.modalId !== modalId) {
-              history.pushState({ isModal: true, modalId: modalId }, "");
+
+            // ดัน state ปัจจุบัน (พร้อม URL เดิม) เข้า history เพื่อดักปุ่ม Back ไม่ให้ย้อนหน้าหลัง popup
+            if (!history.state || !history.state.isModal || history.state.modalId !== modalId) {
+              history.pushState({ isModal: true, modalId: modalId }, "", location.href);
             }
           }
         } else {
@@ -7585,12 +7611,10 @@ document.addEventListener("DOMContentLoaded", () => {
           const index = openModalsStack.indexOf(modalId);
           if (index !== -1) {
             openModalsStack.splice(index, 1);
-            console.log(`[ModalHistory] Closed: ${modalId}, stack:`, openModalsStack);
             updateBodyScrollLock();
-            
-            // หากประวัติศาสตร์ปัจจุบันยังชี้ไปที่ Modal นี้อยู่ (แปลว่าถูกปิดแบบแมนนวล เช่น กดปิดปุ่ม X)
-            // เราต้องย้อนประวัติศาสตร์กลับ 1 ขั้นเพื่อให้ประวัติศาสตร์สอดคล้องกับ UI
-            if (history.state && history.state.isModal && history.state.modalId === modalId) {
+
+            // ถ้าถูกปิดแบบแมนนวล (กด X / Cancel / Done / พื้นหลัง) ให้ย้อน dummy state ออก 1 ขั้น
+            if (!closingFromPopstate && history.state && history.state.isModal && history.state.modalId === modalId) {
               history.back();
             }
           }
@@ -7601,11 +7625,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // รอให้ DOM โหลดเต็มที่แล้วเริ่มการผูกการสังเกตการณ์
   function initModalObserver() {
-    modalIds.forEach((id) => {
+    const idSet = new Set(explicitModalIds);
+    document.querySelectorAll('[id$="Modal"]').forEach(el => {
+      if (el.id) idSet.add(el.id);
+    });
+    idSet.forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         observer.observe(el, { attributes: true, attributeFilter: ["class"] });
-        // กรณีเริ่มต้นถ้าเปิดอยู่ (ปกติจะซ่อนอยู่)
         if (!el.classList.contains("hidden")) {
           openModalsStack.push(id);
         }
@@ -7613,42 +7640,36 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     updateBodyScrollLock();
 
-    // ฟังการเคลื่อนไหวย้อนกลับ (Back)
+    // ฟังการกด Back (Android hardware/gesture Back หรือ Browser Back)
     window.addEventListener("popstate", (event) => {
-      // ดึง modalId จาก state ปัจจุบันที่ย้อนกลับมาถึง (ถ้ามี)
+      if (openModalsStack.length === 0) return;
       const stateModalId = (event.state && event.state.isModal) ? event.state.modalId : null;
 
-      console.log(`[ModalHistory] Popstate fired. Current state modalId: ${stateModalId}, stack:`, openModalsStack);
-
-      // วนลูปปิด Modal ที่ยังเปิดอยู่ใน stack แต่สถานะประวัติศาสตร์บอกว่าควรจะปิดไปแล้ว
-      // โดยการลูปจากท้ายสุด (LIFO)
-      for (let i = openModalsStack.length - 1; i >= 0; i--) {
-        const modalId = openModalsStack[i];
-        if (modalId !== stateModalId) {
-          const el = document.getElementById(modalId);
-          if (el && !el.classList.contains("hidden")) {
-            console.log(`[ModalHistory] Intercepted back action! Closing: ${modalId}`);
-            el.classList.add("hidden");
+      closingFromPopstate = true;
+      try {
+        for (let i = openModalsStack.length - 1; i >= 0; i--) {
+          const modalId = openModalsStack[i];
+          if (modalId !== stateModalId) {
+            closeModalElement(modalId);
           }
         }
+      } finally {
+        setTimeout(() => { closingFromPopstate = false; }, 0);
       }
     });
 
-    // เมื่อ URL Hash เปลี่ยน (เช่น ผู้ใช้กดปุ่มเมนู Home หรือ Back เพื่อเปลี่ยนหน้า)
-    // ให้ปิด Modals ทั้งหมดที่เปิดค้างอยู่
+    // เมื่อ URL Hash เปลี่ยน (เช่น กด Home) ให้ปิด Modals ทั้งหมดที่เปิดค้างอยู่
     window.addEventListener("hashchange", () => {
       if (openModalsStack.length > 0) {
-        console.log("[ModalHistory] Hash changed, closing all modals:", openModalsStack);
-        // ทำสำเนาเพื่อความปลอดภัยขณะวนลูปปิด
-        const toClose = [...openModalsStack];
-        toClose.reverse().forEach((modalId) => {
-          const el = document.getElementById(modalId);
-          if (el) {
-            el.classList.add("hidden");
-          }
-        });
-        openModalsStack = [];
-        updateBodyScrollLock();
+        closingFromPopstate = true;
+        try {
+          const toClose = [...openModalsStack];
+          toClose.reverse().forEach((modalId) => closeModalElement(modalId));
+          openModalsStack = [];
+          updateBodyScrollLock();
+        } finally {
+          setTimeout(() => { closingFromPopstate = false; }, 0);
+        }
       }
     });
   }
