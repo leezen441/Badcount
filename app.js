@@ -2037,7 +2037,35 @@ function renderMembers() {
       }
     });
   });
+
+  // 🔤 Auto-fit ชื่อสมาชิก: ชื่อที่พอดีอยู่แล้วใช้ขนาด default, ชื่อที่ล้นบรรทัดค่อยย่อ font อัตโนมัติ (ไม่กระทบ layout)
+  requestAnimationFrame(() => fitMemberNameFonts(list));
 }
+
+function fitMemberNameFonts(container) {
+  const root = container || $("membersList");
+  if (!root) return;
+  const buttons = root.querySelectorAll('button[data-act="edit-player"]');
+  if (!buttons.length) return;
+  buttons.forEach(btn => {
+    btn.style.removeProperty("font-size");
+    const avail = btn.clientWidth;
+    if (!avail || btn.scrollWidth <= avail + 1) return;
+    const basePx = parseFloat(getComputedStyle(btn).fontSize) || 15;
+    let px = Math.max(10, Math.floor((basePx * (avail / btn.scrollWidth)) * 10) / 10);
+    btn.style.setProperty("font-size", `${px}px`, "important");
+    for (let step = 0; step < 4 && btn.scrollWidth > btn.clientWidth + 1 && px > 10; step++) {
+      px = Math.max(10, Math.round((px - 0.5) * 10) / 10);
+      btn.style.setProperty("font-size", `${px}px`, "important");
+    }
+  });
+}
+
+let __fitNamesResizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(__fitNamesResizeTimer);
+  __fitNamesResizeTimer = setTimeout(() => fitMemberNameFonts(), 150);
+});
 
 // 🚀 Memoize cache — เก็บผล calcTotals ถ้าข้อมูลไม่เปลี่ยน
 let __calcTotalsCache = { key: null, result: null };
@@ -8390,6 +8418,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const applyBigText = (on) => {
     document.documentElement.classList.toggle("big-text-mode", on);
     $("btnBigTextToggle")?.classList.toggle("is-active", on);
+    requestAnimationFrame(() => fitMemberNameFonts());
   };
   applyBigText(localStorage.getItem(BIG_TEXT_KEY) === "1");
 
