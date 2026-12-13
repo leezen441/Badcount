@@ -852,25 +852,25 @@ html.theme-christmas .xmas-hat-integrated {
   50%      { opacity: 1;    transform: scale(1.25); }
 }
 
-/* Flying Santa & Reindeer Sleigh (45s cycle, flies smoothly for 7.5s, GPU transform only) */
+/* Flying Santa & Reindeer Sleigh (illustrated transparent PNG, 45s cycle, GPU transform only) */
 .xmas-santa-flyer {
   position: absolute;
-  top: 76px;
+  top: 66px;
   left: 0;
-  width: 132px;
-  height: 36px;
+  width: 156px;
+  height: auto;
   opacity: 0;
   will-change: transform, opacity;
   animation: xmas-santa-glide 45s linear infinite;
-  animation-delay: 4s;
+  animation-delay: 3.5s;
 }
 @keyframes xmas-santa-glide {
-  0%   { transform: translate3d(-150px, 14px, 0) rotate(-4deg); opacity: 0; }
-  2%   { opacity: 0.88; }
-  8%   { transform: translate3d(48vw, -6px, 0) rotate(2deg); opacity: 0.92; }
-  15%  { opacity: 0.85; }
-  17%  { transform: translate3d(calc(100vw + 60px), 10px, 0) rotate(-3deg); opacity: 0; }
-  100% { transform: translate3d(calc(100vw + 60px), 10px, 0); opacity: 0; }
+  0%   { transform: translate3d(-180px, 16px, 0) rotate(-4deg); opacity: 0; }
+  2%   { opacity: 0.96; }
+  8%   { transform: translate3d(48vw, -6px, 0) rotate(2deg); opacity: 0.98; }
+  15%  { opacity: 0.92; }
+  17%  { transform: translate3d(calc(100vw + 80px), 12px, 0) rotate(-3deg); opacity: 0; }
+  100% { transform: translate3d(calc(100vw + 80px), 12px, 0) rotate(-3deg); opacity: 0; }
 }
 
 /* Header: Deep Cosmic Purple with Neon-Purple Glow + Twinkling Fairy Lights */

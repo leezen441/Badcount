@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.20.9">
+  <link rel="stylesheet" href="./premium.css?v=3.20.10">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -94,36 +94,8 @@
 
   <!-- Foreground gentle snow + Flying Santa Sleigh (pointer-events: none, GPU-only) -->
   <div id="xmasSnowOverlay" class="xmas-snow-overlay hidden fixed inset-0 pointer-events-none z-[35] overflow-hidden" aria-hidden="true">
-    <!-- Flying Santa & Reindeer Silhouette (glides across sky periodically) -->
-    <svg id="xmasSantaFlyer" class="xmas-santa-flyer" viewBox="0 0 180 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Golden stardust trail -->
-      <circle cx="8" cy="28" r="1.4" fill="#fde047" opacity="0.55"/>
-      <circle cx="20" cy="25" r="1.8" fill="#e879f9" opacity="0.65"/>
-      <circle cx="32" cy="29" r="1.5" fill="#fde047" opacity="0.75"/>
-      <!-- Sleigh + Santa -->
-      <path d="M40 31 Q54 35 72 31 Q77 30 78 26" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M43 22 C44 28, 50 30, 62 30 L72 30 C76 30, 77 25, 72 23 C66 23, 61 24, 56 21 L48 18 C44 17, 42 19, 43 22 Z" fill="#f5d0fe" opacity="0.88"/>
-      <circle cx="52" cy="18" r="4.5" fill="#e879f9" opacity="0.85"/>
-      <circle cx="63" cy="17" r="3.2" fill="#fffaf0"/>
-      <path d="M60 15 C61 11, 66 11, 67 15 Z" fill="#ef4444"/>
-      <!-- Reins -->
-      <path d="M72 22 L156 17" stroke="#fde047" stroke-width="0.9" opacity="0.6"/>
-      <!-- Reindeer 1 -->
-      <g transform="translate(96 15)" fill="#f5d0fe" opacity="0.88">
-        <ellipse cx="9" cy="7" rx="7" ry="3.2"/>
-        <circle cx="17" cy="4" r="2.6"/>
-        <path d="M17 2 L16 -2 M18 2 L20 -1" stroke="#f5d0fe" stroke-width="1.1" stroke-linecap="round"/>
-        <path d="M5 9 L2 14 M8 9 L10 14 M13 9 L16 13" stroke="#f5d0fe" stroke-width="1.4" stroke-linecap="round"/>
-      </g>
-      <!-- Lead Reindeer (Rudolph with glowing red nose) -->
-      <g transform="translate(136 12)" fill="#f5d0fe" opacity="0.92">
-        <ellipse cx="9" cy="7" rx="7.2" ry="3.2"/>
-        <circle cx="17.5" cy="4" r="2.7"/>
-        <circle cx="21" cy="4" r="1.5" fill="#ef4444"/>
-        <path d="M17 2 L16 -2 M18.5 2 L20.5 -1" stroke="#f5d0fe" stroke-width="1.1" stroke-linecap="round"/>
-        <path d="M5 9 L2 14 M8 9 L10 14 M13 9 L16 13" stroke="#f5d0fe" stroke-width="1.4" stroke-linecap="round"/>
-      </g>
-    </svg>
+    <!-- Illustrated Santa & Reindeer Sleigh (transparent PNG, GPU translate3d only) -->
+    <img id="xmasSantaFlyer" class="xmas-santa-flyer" src="./xmas-santa.png?v=3.20.10" alt="" decoding="async" />
     <span class="xmas-flake xmas-flake-sm" style="left:5%;animation-duration:13s;animation-delay:0s;">•</span>
     <span class="xmas-flake" style="left:12%;animation-duration:16s;animation-delay:-4s;">❄</span>
     <span class="xmas-flake xmas-flake-sm" style="left:20%;animation-duration:14s;animation-delay:-8s;">•</span>
@@ -1447,6 +1419,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.20.9"></script>
+  <script type="module" src="./app.js?v=3.20.10"></script>
 </body>
 </html>
