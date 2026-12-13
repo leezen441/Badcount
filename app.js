@@ -1487,22 +1487,26 @@ function renderCourts() {
   }
 
   list.innerHTML = courts.map(c => `
-    <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-50 dark:bg-slate-900/50 p-2 rounded-lg">
-      <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">สนาม</span>
-      <input type="text" data-court-id="${c.id}" data-field="number" placeholder="?" maxlength="6"
-        value="${escapeHtml(c.number || '')}"
-        class="w-14 text-center px-1 py-1 border border-slate-200 dark:border-slate-700 rounded font-bold text-sm focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
-      <span class="text-slate-400 text-sm shrink-0">🕐</span>
-      <input type="time" data-court-id="${c.id}" data-field="startTime"
-        value="${c.startTime || ''}"
-        style="color-scheme: light;"
-        class="text-xs px-1 py-1 border border-slate-200 dark:border-slate-700 rounded min-w-0 flex-1 focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
-      <span class="text-slate-400 shrink-0 text-xs">–</span>
-      <input type="time" data-court-id="${c.id}" data-field="endTime"
-        value="${c.endTime || ''}"
-        style="color-scheme: light;"
-        class="text-xs px-1 py-1 border border-slate-200 dark:border-slate-700 rounded min-w-0 flex-1 focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
-      <button data-del-court="${c.id}" class="text-slate-300 hover:text-red-500 px-1 shrink-0 text-lg leading-none">×</button>
+    <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 bg-slate-50 dark:bg-slate-900/50 p-2 rounded-lg">
+      <div class="flex items-center gap-1.5 shrink-0 order-1">
+        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">สนาม</span>
+        <input type="text" data-court-id="${c.id}" data-field="number" placeholder="?" maxlength="6"
+          value="${escapeHtml(c.number || '')}"
+          class="w-14 text-center px-1 py-1 border border-slate-200 dark:border-slate-700 rounded font-bold text-sm focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
+      </div>
+      <button data-del-court="${c.id}" class="text-slate-300 hover:text-red-500 px-1 shrink-0 text-lg leading-none ml-auto sm:ml-0 order-2 sm:order-3">×</button>
+      <div class="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 order-3 sm:order-2">
+        <span class="text-slate-400 text-sm shrink-0">🕐</span>
+        <input type="time" data-court-id="${c.id}" data-field="startTime"
+          value="${c.startTime || ''}"
+          style="color-scheme: light;"
+          class="text-xs px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded min-w-0 flex-1 focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
+        <span class="text-slate-400 shrink-0 text-xs">–</span>
+        <input type="time" data-court-id="${c.id}" data-field="endTime"
+          value="${c.endTime || ''}"
+          style="color-scheme: light;"
+          class="text-xs px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded min-w-0 flex-1 focus:outline-none focus:border-emerald-500 bg-white dark:bg-slate-900" />
+      </div>
     </div>
   `).join("");
 }
