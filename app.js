@@ -8248,16 +8248,44 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // คำนวณสถิติจำนวนเกม + ตาสุดท้ายที่ลง เพื่อคัดคนที่เล่นน้อยสุด & พักนานสุดก่อน
+    // คำนวณสถิติจำนวนเกม + ตาสุดท้ายที่ลง + ประวัติคู่หู/ร่วมวง เพื่อไม่ให้จัดซ้ำกลุ่มเดิม
     const stats = {};
     members.forEach(m => { stats[m.id] = { games: 0, lastIdx: -1 }; });
+    const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+    const partnerCount = new Map();
+    const togetherCount = new Map();
+    const recentPartner = new Set();
+    const recentTogether = new Set();
+    const recentCutoff = Math.max(0, matches.length - Math.max(courts.length, 2));
+
     matches.forEach((m, idx) => {
-      (m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean)).forEach(pid => {
+      const pIds = m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+      const isRecent = idx >= recentCutoff;
+      pIds.forEach(pid => {
         if (stats[pid]) {
           stats[pid].games += 1;
           stats[pid].lastIdx = idx;
         }
       });
+      // บันทึกประวัติคนเคยอยู่ร่วมวงเดียวกัน (ทั้งคู่หูและคู่แข่ง)
+      for (let i = 0; i < pIds.length; i++) {
+        for (let j = i + 1; j < pIds.length; j++) {
+          const k = pairKey(pIds[i], pIds[j]);
+          togetherCount.set(k, (togetherCount.get(k) || 0) + 1);
+          if (isRecent) recentTogether.add(k);
+        }
+      }
+      // บันทึกประวัติคู่หู (ทีมเดียวกัน: [0,1] และ [2,3])
+      if (pIds.length === 4) {
+        const k1 = pairKey(pIds[0], pIds[1]);
+        const k2 = pairKey(pIds[2], pIds[3]);
+        partnerCount.set(k1, (partnerCount.get(k1) || 0) + 1);
+        partnerCount.set(k2, (partnerCount.get(k2) || 0) + 1);
+        if (isRecent) {
+          recentPartner.add(k1);
+          recentPartner.add(k2);
+        }
+      }
     });
 
     const rankedPool = freeMembers
@@ -8266,6 +8294,78 @@ document.addEventListener("DOMContentLoaded", () => {
       .map(x => x.m);
 
     const courtsToFill = Math.min(freeCourts.length, Math.floor(rankedPool.length / 4));
+    // คัดผู้เล่นที่จะได้ลงรอบนี้ก่อน แล้วนำทุกคนมาสลับคละข้ามสนาม (ไม่ล็อกกลุ่มตาม lastIdx)
+    const selected = rankedPool.slice(0, courtsToFill * 4);
+    const rankOf = (m) => SKILL_RANK[m.skill] || 3;
+
+    const scoreFour = (a, b, c, d) => {
+      const kAB = pairKey(a.id, b.id);
+      const kCD = pairKey(c.id, d.id);
+      const allKeys = [
+        kAB, kCD,
+        pairKey(a.id, c.id), pairKey(a.id, d.id),
+        pairKey(b.id, c.id), pairKey(b.id, d.id)
+      ];
+      let penalty = 0;
+      // 1. เลี่ยงคู่หูซ้ำ (โดยเฉพาะคู่จากรอบล่าสุด)
+      penalty += (partnerCount.get(kAB) || 0) * 18 + (partnerCount.get(kCD) || 0) * 18;
+      if (recentPartner.has(kAB)) penalty += 28;
+      if (recentPartner.has(kCD)) penalty += 28;
+      // 2. เลี่ยงลงวง 4 คนเดิมซ้ำข้ามรอบ
+      for (const k of allKeys) {
+        penalty += (togetherCount.get(k) || 0) * 6;
+        if (recentTogether.has(k)) penalty += 10;
+      }
+      // 3. บาลานซ์ฝีมือระหว่างทีมแดง vs ทีมฟ้า
+      const diff = Math.abs((rankOf(a) + rankOf(b)) - (rankOf(c) + rankOf(d)));
+      penalty += diff * 5;
+      // 4. กันฝีมือต่างกันสุดขั้วในสนามเดียวกันเล็กน้อย
+      const ranks = [rankOf(a), rankOf(b), rankOf(c), rankOf(d)];
+      penalty += (Math.max(...ranks) - Math.min(...ranks)) * 1.2;
+      return penalty;
+    };
+
+    const bestSplitForGroup = (g) => {
+      const splits = [
+        [g[0], g[1], g[2], g[3]],
+        [g[0], g[2], g[1], g[3]],
+        [g[0], g[3], g[1], g[2]]
+      ];
+      let best = splits[0];
+      let bestScore = Infinity;
+      for (const sp of splits) {
+        const sc = scoreFour(sp[0], sp[1], sp[2], sp[3]) + Math.random() * 0.4;
+        if (sc < bestScore) {
+          bestScore = sc;
+          best = sp;
+        }
+      }
+      return { ordered: best, score: bestScore };
+    };
+
+    // ลองสุ่มคละข้ามสนามหลายรูปแบบแล้วเลือกชุดที่ซ้ำน้อยสุด + บาลานซ์สุด (<1ms)
+    const TRIALS = courtsToFill === 1 ? 1 : 250;
+    let bestGroups = null;
+    let bestTotalScore = Infinity;
+    for (let t = 0; t < TRIALS; t++) {
+      const shuffled = [...selected];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      let total = 0;
+      const groups = [];
+      for (let c = 0; c < courtsToFill; c++) {
+        const res = bestSplitForGroup(shuffled.slice(c * 4, c * 4 + 4));
+        total += res.score;
+        groups.push(res.ordered);
+      }
+      if (total < bestTotalScore) {
+        bestTotalScore = total;
+        bestGroups = groups;
+      }
+    }
+
     const isSimple = !!currentSession.simpleShuttleCount;
     let nextShuttle = isSimple ? 0 : getNextShuttleNumber();
 
@@ -8273,10 +8373,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const previewLines = [];
     for (let i = 0; i < courtsToFill; i++) {
       const court = freeCourts[i];
-      const group = rankedPool.slice(i * 4, i * 4 + 4);
-      // บาลานซ์ทีมตามมือ: เรียงจากเก่งสุด -> อ่อนสุด แล้วจับ [0,3] vs [1,2]
-      const sorted = [...group].sort((a, b) => (SKILL_RANK[b.skill] || 3) - (SKILL_RANK[a.skill] || 3));
-      const ordered = [sorted[0], sorted[3], sorted[1], sorted[2]];
+      const ordered = bestGroups[i];
       const shuttleStr = isSimple ? "" : String(nextShuttle++);
       const courtLabel = court.number ? `สนาม ${court.number}` : `สนาม #${i + 1}`;
       previewLines.push(`• ${courtLabel}: ${ordered[0].name}+${ordered[1].name} vs ${ordered[2].name}+${ordered[3].name}${shuttleStr ? ` (ลูก ${shuttleStr})` : ""}`);
