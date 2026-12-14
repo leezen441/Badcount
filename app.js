@@ -4784,6 +4784,10 @@ async function setupJoinView(id) {
       const courtsListEl = $("joinCourtsList");
       const courts = (s.courts || []).filter(c => c.number || c.startTime || c.endTime);
       const sessionClosed = s.status === "closed";
+      const joinTitleEl = $("joinViewTitle");
+      if (joinTitleEl) {
+        joinTitleEl.textContent = sessionClosed ? "Payment Summary" : "Join the Squad";
+      }
       const sharePublicLbl = $("btnShareJoinPublicLabel");
       if (sharePublicLbl) {
         sharePublicLbl.textContent = sessionClosed
