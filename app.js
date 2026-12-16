@@ -2758,13 +2758,13 @@ function stockDigitsHtml(total, size = "") {
 }
 
 // หลอดเต็ม = 12 ลูก, หลอดสุดท้าย = ลูกเศษ; สต็อกหมดแสดงหลอดเปล่า 1 หลอด
-function stockTubesSvg(total) {
+function stockTubesSvg(total, maxTubes = STOCK_MAX_TUBES) {
   const full = Math.floor(total / SHUTTLES_PER_TUBE);
   const loose = total % SHUTTLES_PER_TUBE;
   const all = Array(full).fill(SHUTTLES_PER_TUBE);
   if (loose || !full) all.push(loose);
-  const hidden = Math.max(0, all.length - STOCK_MAX_TUBES);
-  const tubes = hidden ? [...all.slice(0, STOCK_MAX_TUBES - 1), all[all.length - 1]] : all;
+  const hidden = Math.max(0, all.length - maxTubes);
+  const tubes = hidden ? [...all.slice(0, maxTubes - 1), all[all.length - 1]] : all;
 
   // ลูกแบด 1 ลูกในหลอด (หัวคว่ำลง) วางที่ก้นหลอดแล้วซ้อนขึ้นทีละ 6.6
   const shuttle = (y) => `<g transform="translate(13 ${y})">
@@ -2773,7 +2773,7 @@ function stockTubesSvg(total) {
       <path d="M-4 0h8v1a4 4 0 0 1-8 0Z" fill="#e2b377"/>
       <rect class="bc-stock-band" x="-4" y="-.8" width="8" height="1.8"/>
     </g>`;
-  const tube = (count, i) => `<g data-tube="${count}" transform="translate(${i * 33 + (hidden ? 30 : 0)} 3)">
+  const tube = (count, i) => `<g data-tube="${count}" transform="translate(${i * 30 + (hidden ? 30 : 0)} 3)">
       <rect x="1" width="24" height="96" rx="7" fill="#000" opacity=".35"/>
       ${Array.from({ length: count }, (_, n) => shuttle(88 - n * 6.6)).join("")}
       <rect x="3.5" y="5" width="4" height="86" rx="2" fill="#fff" opacity=".12"/>
@@ -2782,7 +2782,7 @@ function stockTubesSvg(total) {
       <rect x="0" y="93" width="26" height="6" rx="3" fill="currentColor"/>
     </g>`;
 
-  const width = tubes.length * 33 + (hidden ? 30 : 0);
+  const width = tubes.length * 30 + (hidden ? 30 : 0);
   return `<svg class="bc-stock-tubes" viewBox="0 0 ${width} 106" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
       ${hidden ? `<text x="14" y="56" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">+${hidden}</text>` : ""}
       ${tubes.map(tube).join("")}
@@ -2790,31 +2790,37 @@ function stockTubesSvg(total) {
     </svg>`;
 }
 
-// การ์ดหน้า Home — info = null คือยังไม่เคยตั้งสต็อก, canEdit = เฉพาะ admin
+// การ์ดหน้า Home — info = null คือยังไม่เคยตั้งสต็อก, canEdit = เฉพาะ admin (กดตัวเลขเพื่อ Update)
 function stockCardHtml(info, canEdit) {
   const btn = "h-[26px] rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 active:scale-95 transition-transform";
-  const buttons = !canEdit ? "" : `<div class="flex gap-1">
-      <button type="button" data-stock-act="update" class="${btn} px-2">Update</button>
-      ${info ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-[26px]">⚙️</button>` : ""}
-    </div>`;
-  const title = `<span class="bc-stock-title">${info?.low ? "Low stock" : "Shuttle Stock"}</span>`;
+  const title = `<div class="bc-stock-title">${info?.low ? "Low stock" : "Shuttle Stock"}</div>`;
   const box = "bc-stock bg-white dark:bg-slate-800 rounded-2xl shadow-sm border";
 
   if (!info) {
+    const first = canEdit ? `<button type="button" data-stock-act="update" class="${btn} px-2.5">Update</button>` : "";
     return `<div class="${box} px-4 py-3">
-      <div class="flex items-center justify-between gap-2">${title}${buttons}</div>
+      <div class="flex items-center justify-between gap-2">${title}${first}</div>
       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">กด Update เพื่อใส่จำนวนลูกที่มีอยู่</p>
     </div>`;
   }
-  return `<div class="${box} ${info.low ? "bc-stock-low" : ""} pl-4 pr-3 py-2" ${info.low ? 'style="border-color:#fb7185 !important"' : ""}>
+  const caption = `<span class="bc-stock-unit">shuttles</span>${info.tubes} tube${info.tubes === 1 ? "" : "s"} + ${info.pcs} pcs`;
+  const number = `${stockDigitsHtml(info.total)}<span class="bc-stock-caption">${caption}</span>`;
+  const slots = Math.ceil(info.total / SHUTTLES_PER_TUBE) > 4 ? 3 : 4; // "+N" กินที่ 1 ช่อง หลอดจะได้สูงเต็มการ์ด
+  const tap = canEdit
+    ? `<button type="button" data-stock-act="update" aria-label="Update stock, ${info.total} shuttles" class="bc-stock-tap">${number}</button>`
+    : `<div class="bc-stock-tap">${number}</div>`;
+  const gear = canEdit
+    ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-[26px] shrink-0 self-start">⚙️</button>`
+    : "";
+  return `<div class="${box} ${info.low ? "bc-stock-low" : ""} pl-4 pr-2 py-1.5" ${info.low ? 'style="border-color:#fb7185 !important"' : ""}>
       <span class="bc-stock-glow" aria-hidden="true"></span>
       <div class="relative flex items-stretch gap-1.5">
-        <div class="shrink-0">
-          <div class="flex items-center gap-2 h-[26px]">${title}${buttons}</div>
-          <div class="mt-1">${stockDigitsHtml(info.total)}</div>
-          <div class="bc-stock-caption">shuttles · ${info.tubes} tube${info.tubes === 1 ? "" : "s"} + ${info.pcs} pcs</div>
+        <div class="shrink-0 py-0.5">
+          <div class="flex items-center h-[26px]">${title}</div>
+          ${tap}
         </div>
-        <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total)}</div>
+        <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total, slots)}</div>
+        ${gear}
       </div>
     </div>`;
 }

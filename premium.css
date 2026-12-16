@@ -1212,11 +1212,16 @@ html.theme-christmas .bc-stock { --stock-accent: #b366ff; --stock-digit: #f4ecff
 .bc-stock-title { font-size: 13px; font-weight: 800; white-space: nowrap; color: #94a3b8; }
 html.theme-christmas .bc-stock-title { color: #b399d9; }
 .bc-stock.bc-stock-low .bc-stock-title, html.theme-christmas .bc-stock.bc-stock-low .bc-stock-title { color: #fb7185; }
-.bc-stock-caption { font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; margin-top: 4px; color: #e2e8f0; }
-.bc-stock-row .bc-stock-caption { margin-top: 0; color: #94a3b8; }
+.bc-stock-caption { font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; color: #e2e8f0; }
+.bc-stock-row .bc-stock-caption { color: #94a3b8; }
 html.theme-christmas .bc-stock-caption { color: #e5d4ff; }
-.bc-stock-num { display: inline-block; min-width: 116px; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 70px; line-height: 74px; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--stock-digit); }
-.bc-stock-num.bc-stock-num-long { font-size: 56px; }
+.bc-stock-num { display: inline-block; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 64px; line-height: 60px; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--stock-digit); }
+.bc-stock-num.bc-stock-num-long { font-size: 50px; }
+.bc-stock-tap { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 0; border: 0; background: transparent; text-align: left; }
+button.bc-stock-tap { cursor: pointer; }
+button.bc-stock-tap:active { transform: scale(0.96); }
+.bc-stock-unit { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; }
+html.theme-christmas .bc-stock-unit { color: #b399d9; }
 .bc-stock-num.bc-stock-num-sm { min-width: 52px; font-size: 38px; line-height: 44px; }
 .bc-stock-num.bc-stock-num-sm.bc-stock-num-long { font-size: 30px; }
 .bc-stock-tubes { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--stock-accent); }

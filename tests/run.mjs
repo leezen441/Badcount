@@ -566,16 +566,30 @@ if (hasStock) {
     }
     eq(tubesIn(run("stockRowHtml(stockInfo(24, 1))")), "12,12", "no empty tube when nothing is loose");
     eq(tubesIn(run("stockRowHtml(stockInfo(0, 2))")), "0", "empty stock shows one empty tube");
-    assert(run("stockCardHtml(stockInfo(40, 2), true)").includes("3 tubes + 4 pcs"), "caption");
+    assert(/class="bc-stock-num[^"]*">40<\/span>\s*<span class="bc-stock-caption"><span class="bc-stock-unit">shuttles<\/span>3 tubes \+ 4 pcs<\/span>/.test(run("stockCardHtml(stockInfo(40, 2), true)")), "two-line caption beside the number");
     assert(run("stockCardHtml(stockInfo(18, 2), true)").includes("1 tube + 6 pcs"), "singular caption");
   });
 
-  await test("สต็อก: หลอดเยอะมากแสดงแค่ 8 หลอด + บอกจำนวนที่เหลือ", async () => {
+  await test("สต็อก: หลอดเยอะมาก การ์ดวาดไม่เกิน 4 ช่อง (คงความสูงเต็ม) แถววาด 8 + บอกจำนวนที่เหลือ", async () => {
     const run = stockCtx();
-    const html = run("stockCardHtml(stockInfo(200, 2), true)");
-    eq(tubesIn(html), "12,12,12,12,12,12,12,8", "7 full + the loose one");
-    assert(html.includes(">+9<"), "hidden tube count");
-    assert(/class="bc-stock-num bc-stock-num-long">200<\/span>/.test(html), "number stays exact, smaller for 3 digits");
+    const card = run("stockCardHtml(stockInfo(200, 2), true)");
+    eq(tubesIn(card), "12,12,8", "card: 2 full + the loose one, +N takes the 4th slot");
+    assert(card.includes(">+14<"), "card hidden tube count");
+    assert(/class="bc-stock-num bc-stock-num-long">200<\/span>/.test(card), "number stays exact, smaller for 3 digits");
+    const row = run("stockRowHtml(stockInfo(200, 2))");
+    eq(tubesIn(row), "12,12,12,12,12,12,12,8", "row keeps 8 tubes");
+    assert(row.includes(">+9<"), "row hidden tube count");
+  });
+
+  await test("สต็อก: admin กดที่ตัวเลขเพื่อ Update (ไม่มีปุ่ม Update แยก) เฟืองอยู่ท้ายการ์ด", async () => {
+    const run = stockCtx();
+    const admin = run("stockCardHtml(stockInfo(40, 2), true)");
+    assert(/<button[^>]*data-stock-act="update"[^>]*>\s*<span class="bc-stock-num/.test(admin), "number is the update button");
+    assert(!/>\s*Update\s*</.test(admin), "no separate Update button");
+    assert(admin.indexOf('data-stock-act="warn"') > admin.indexOf('class="bc-stock-tubes"'), "gear sits after the tubes (right corner)");
+    const helper = run("stockCardHtml(stockInfo(40, 2), false)");
+    assert(!helper.includes("<button"), "helper has nothing to press");
+    assert(/>\s*Update\s*</.test(run("stockCardHtml(null, true)")), "never set up yet: keep the Update button");
   });
 
   await test("สต็อก: ใกล้หมดแล้วการ์ดและแถวเปลี่ยนเป็นสีเตือน", async () => {
