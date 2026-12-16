@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Serverless functions for BadCount LINE bot (Vercel /api)",
+  "scripts": {
+    "test": "node tests/run.mjs && node tests/run.mjs ../Badcount-kdy/app.js"
+  },
   "dependencies": {
     "firebase": "^10.13.0"
   }

@@ -2615,7 +2615,8 @@ function renderMatches() {
 // → อ่านรายการล่าสุดจาก server ก่อน แล้วแก้เฉพาะรายการที่กด (อ้างด้วย id ไม่ใช่ลำดับ)
 // กันเครื่องที่ข้อมูลค้าง (ยังเห็น 4 เกม) เขียนทับของที่คนอื่นเพิ่มไว้ (11 เกม → เหลือ 4, 2026-11-15)
 // mutate ต้องเป็น pure function (Firestore อาจเรียกซ้ำถ้ามีคนเขียนชนกัน)
-async function txUpdateList(ref, field, mutate) {
+// opts.backup === false → ไม่ทำสำเนาสำรอง (ใช้ตอนล้างสลิป PDPA — ไม่ให้ก๊อปรูปที่กำลังลบไปเก็บไว้)
+async function txUpdateList(ref, field, mutate, opts = {}) {
   let before = null, written = null;
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -2625,8 +2626,8 @@ async function txUpdateList(ref, field, mutate) {
     written = mutate([...before]);
 
     // ด่านกันหายก้อนใหญ่: กดครั้งเดียวลบได้ไม่เกิน 1 รายการ — มากกว่านั้น = บั๊กหรือข้อมูลค้าง → ไม่บันทึก
-    const kept = new Set(written.map(x => x.id));
-    if (before.filter(x => !kept.has(x.id)).length > 1) {
+    const kept = new Set(written.map(x => x?.id));
+    if (before.filter(x => !kept.has(x?.id)).length > 1) {
       throw Object.assign(new Error("การบันทึกนี้จะลบหลายรายการพร้อมกัน — ยกเลิกไว้ก่อน"), { guard: true });
     }
 
@@ -2634,7 +2635,7 @@ async function txUpdateList(ref, field, mutate) {
     // สำรองข้อมูลบน server (ก่อนแก้) อย่างมาก 1 ชุดต่อ 5 นาที ไม่ว่ากี่เครื่องจะกดพร้อมกัน
     // abs() = เผื่อนาฬิกาเครื่องอื่นเดินเร็วจน backupAt อยู่ในอนาคต
     const now = Date.now();
-    if (Math.abs(now - (data.backupAt || 0)) >= BACKUP_EVERY_MS) {
+    if (opts.backup !== false && Math.abs(now - (data.backupAt || 0)) >= BACKUP_EVERY_MS) {
       const slot = ((data.backupSlot ?? -1) + 1) % BACKUP_SLOTS;
       tx.set(backupRef(ref.id, slot), { sessionId: ref.id, at: now, matches: data.matches || [], members: data.members || [] });
       patch.backupAt = now;
@@ -2835,6 +2836,18 @@ function updateCleanupButton() {
   }
 }
 
+// ลบรูปสลิป (slipImage) ของคนที่จ่ายแล้วและ verify ด้วย QR แล้ว — เก็บข้อมูล QR ไว้
+// ใช้กับ saveMembers → แก้บนรายชื่อล่าสุดจาก server ไม่เขียนทับทั้งก้อน
+function stripVerifiedSlipImages(arr) {
+  return arr.map(m => {
+    if (m && m.isPaid && m.slipQR && m.slipImage) {
+      const { slipImage, ...rest } = m;
+      return rest;
+    }
+    return m;
+  });
+}
+
 $("btnCleanupSize")?.addEventListener("click", async () => {
   if (!currentSession || !currentSessionId) return;
   const members = currentSession.members || [];
@@ -2847,21 +2860,9 @@ $("btnCleanupSize")?.addEventListener("click", async () => {
   const sizeKB = Math.round(size / 1024);
   if (!confirm(`ลดขนาด session?\n\n• ขนาดปัจจุบัน: ${sizeKB} KB\n• จะลบรูปสลิป ${removableCount} รูป (เฉพาะคนที่ verify QR แล้ว)\n• ยังเก็บข้อมูล QR ไว้สำหรับ verify ภายหลัง\n\nดำเนินการ?`)) return;
 
-  const cleaned = members.map(m => {
-    if (m.isPaid && m.slipQR && m.slipImage) {
-      const { slipImage, ...rest } = m;
-      return rest;
-    }
-    return m;
-  });
-  try {
-    await updateDoc(doc(db, "sessions", currentSessionId), {
-      members: cleaned,
-      updatedAt: serverTimestamp()
-    });
+  // saveMembers แจ้งเตือนเองถ้าบันทึกไม่สำเร็จ
+  if (await saveMembers(stripVerifiedSlipImages)) {
     toast(`✓ ลบสลิป ${removableCount} รูปแล้ว — ลดขนาด session สำเร็จ`, 4000);
-  } catch (err) {
-    toast("ลดขนาดไม่สำเร็จ: " + err.message);
   }
 });
 
@@ -2883,18 +2884,12 @@ async function handleDocSizeError(patch) {
     return;
   }
 
-  // ลบ slipImage แต่เก็บ slipQR ไว้
-  const cleanedMembers = members.map(m => {
-    if (m.isPaid && m.slipQR && m.slipImage) {
-      const { slipImage, ...rest } = m;
-      return rest;
-    }
-    return m;
-  });
+  // ลบ slipImage แต่เก็บ slipQR ไว้ — ทำบนรายชื่อล่าสุดจาก server (ไม่เขียนทับทั้งก้อน)
+  // แล้วค่อยบันทึกช่องที่ค้างอยู่ซ้ำ
+  if (!(await saveMembers(stripVerifiedSlipImages))) return;
 
   try {
     await updateDoc(doc(db, "sessions", currentSessionId), {
-      members: cleanedMembers,
       ...patch,
       updatedAt: serverTimestamp()
     });
@@ -9039,7 +9034,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const cutoffISO = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, "0")}-${String(cutoffDate.getDate()).padStart(2, "0")}`;
 
       const snap = await getDocs(SESSIONS);
-      const targets = []; // { id, date, receiptCount, legacyCount, members }
+      const targets = []; // { id, date, receiptCount, legacyCount }
 
       for (const d of snap.docs) {
         const s = d.data();
@@ -9055,7 +9050,7 @@ document.addEventListener("DOMContentLoaded", () => {
           } catch (_) {}
         }
         if (receiptCount > 0 || legacyCount > 0) {
-          targets.push({ id: d.id, date: s.date, receiptCount, legacyCount, members: mems });
+          targets.push({ id: d.id, date: s.date, receiptCount, legacyCount });
         }
       }
 
@@ -9082,15 +9077,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (t.receiptCount > 0) {
           await deleteAllReceiptsForSession(t.id);
         }
-        const cleanedMembers = t.members.map(m => {
+        // แก้บนรายชื่อล่าสุดจาก server (ไม่ใช่ที่อ่านไว้ก่อนกดยืนยัน) และไม่ทำสำเนาสำรองที่มีรูปสลิป
+        await txUpdateList(doc(db, "sessions", t.id), "members", arr => arr.map(m => {
           if (!m) return m;
           const { slipImage, ...rest } = m;
           return { ...rest, hasReceipt: false };
-        });
-        await updateDoc(doc(db, "sessions", t.id), {
-          members: cleanedMembers,
-          updatedAt: serverTimestamp()
-        });
+        }), { backup: false });
       }
 
       if (statusEl) statusEl.textContent = `✓ ล้างรูปสลิปแล้ว ${totalImgs} รูป จาก ${targets.length} ทีม`;
