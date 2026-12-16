@@ -334,6 +334,35 @@ await test("ล้างสลิป 30 วัน (backup:false) → ไม่�
   eq(backups(srv).length, 0, "backups created");
 });
 
+await test("Restore: ย้อนทั้งเกมและสมาชิกกลับไปตามเวลา + เก็บสำเนา 'ก่อนกู้คืน' ไว้กู้กลับได้", async () => {
+  const srv = makeServer(); seed(srv, "S", 11, 8);
+  const phone = makePhone(srv, "S", serverSession(srv, "S"));
+  await phone.run(`saveMatches(arr => [...arr, { id: "n1" }])`);          // backup slot 0 = 11 games / 8 members
+  const snapshot = clone(srv.docs.get("settings/bk_S_0"));
+  srv.clock += 60_000;
+  await phone.run(`saveMembers(arr => arr.map(m => m.id === "p1" ? { ...m, isPaid: true } : m))`);
+  await phone.run(`saveMembers(arr => addMemberOnce(arr, { id: "late", name: "Late" }))`);
+  await phone.run(`saveMatches(arr => arr.filter(m => m.id !== "g1"))`);
+
+  vm.runInContext(extractFunction("restoreBackup"), phone.ctx);
+  Object.assign(phone.ctx, {
+    confirm: () => true,
+    fmtBackupTime: (at) => String(at),
+    $: () => ({ classList: { add() {}, remove() {} } }),
+  });
+  phone.ctx.b = snapshot;
+  await phone.run(`restoreBackup(b)`);
+
+  const s = serverSession(srv, "S");
+  eq(s.matches.map((m) => m.id).join(), snapshot.matches.map((m) => m.id).join(), "games = backup");
+  eq(s.members.map((m) => m.id).join(), snapshot.members.map((m) => m.id).join(), "members = backup");
+  eq(s.members.filter((m) => m.isPaid).length, 0, "paid status went back too");
+  const before = backups(srv).map((k) => srv.docs.get(k)).find((x) => x.reason);
+  assert(before, "a 'before restore' copy must be saved");
+  eq(before.matches.length, 11, "'before restore' copy: games");
+  eq(before.members.length, 9, "'before restore' copy: members");
+});
+
 // ---------------------------------------------------------------------------
 // 3) Slip-image cleanup helper
 // ---------------------------------------------------------------------------

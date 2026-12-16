@@ -3,7 +3,7 @@
 Web App (PWA) ธีม **Sporty Neon-Lime & Sleek Graphite-Black** สำหรับจดสมาชิก นับลูก คำนวณค่าใช้จ่าย และจัดคิวเกมแบดมินตัน
 Real-time sync ทุกคนเห็นพร้อมกัน — ใช้ฟรี 100%
 
-เวอร์ชันปัจจุบัน: **`3.26.7`** (cache `badcount-v107`)
+เวอร์ชันปัจจุบัน: **`3.26.8`** (cache `badcount-v108`)
 
 🌐 **Live**: [badcount.vercel.app](https://badcount.vercel.app)  
 📦 **GitHub**: [leezen441/Badcount](https://github.com/leezen441/Badcount)

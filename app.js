@@ -2722,21 +2722,18 @@ function renderBackupsList() {
         <div class="text-sm font-bold text-slate-800 dark:text-slate-100 tabular-nums">${fmtBackupTime(b.at)}${b.reason ? ` <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">· ${escapeHtml(b.reason)}</span>` : ""}</div>
         <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">${(b.matches || []).length} เกม · ${(b.members || []).length} คน</div>
       </div>
-      <button data-restore="${i}" data-field="matches" class="${btnClass}">↩ เกม</button>
-      <button data-restore="${i}" data-field="members" class="${btnClass}">↩ สมาชิก</button>
+      <button data-restore="${i}" class="${btnClass}">↩ Restore</button>
     </div>`).join("");
   box.querySelectorAll("button[data-restore]").forEach(btn => btn.addEventListener("click", () =>
-    restoreBackup(backupList[+btn.dataset.restore], btn.dataset.field)
+    restoreBackup(backupList[+btn.dataset.restore])
   ));
 }
 
-// กู้ทีละอย่าง (เกม หรือ สมาชิก) — เกมหายก็ไม่ต้องย้อนสถานะจ่ายเงินที่เพิ่งติ๊กไป
-async function restoreBackup(b, field) {
+// ย้อนทั้งเกมและสมาชิกกลับไปเป็นเหมือนเวลานั้น (Ball ขอ 2026-12-16 — เดิมแยกกู้เกม/สมาชิก)
+async function restoreBackup(b) {
   if (!b || !currentSessionId) return;
-  const label = field === "matches" ? "เกม" : "สมาชิก";
-  const nowCount = (currentSession?.[field] || []).length;
-  const thenCount = (b[field] || []).length;
-  if (!confirm(`กู้คืน${label}จากสำเนาเวลา ${fmtBackupTime(b.at)}?\n\n${label}: ${nowCount} → ${thenCount}\n\nสิ่งที่แก้หลังเวลานั้นจะหายไป — ข้อมูลตอนนี้จะถูกเก็บสำเนาไว้ก่อน กู้กลับได้`)) return;
+  const count = (obj, f) => (obj?.[f] || []).length;
+  if (!confirm(`ย้อนข้อมูลกลับไปเป็นเวลา ${fmtBackupTime(b.at)}?\n\nเกม: ${count(currentSession, "matches")} → ${count(b, "matches")}\nสมาชิก: ${count(currentSession, "members")} → ${count(b, "members")}\n\nทุกอย่างที่แก้หลังเวลานั้นจะหายไป (รวมสถานะจ่ายเงิน) — ข้อมูลตอนนี้จะถูกเก็บสำเนาไว้ก่อน กู้กลับได้`)) return;
 
   const sessionId = currentSessionId;
   const ref = doc(db, "sessions", sessionId);
@@ -2749,10 +2746,10 @@ async function restoreBackup(b, field) {
       const slot = ((data.backupSlot ?? -1) + 1) % BACKUP_SLOTS;
       const at = Date.now();
       tx.set(backupRef(sessionId, slot), { sessionId, at, reason: "ก่อนกู้คืน", matches: data.matches || [], members: data.members || [] });
-      tx.update(ref, { [field]: b[field] || [], backupAt: at, backupSlot: slot, updatedAt: serverTimestamp() });
+      tx.update(ref, { matches: b.matches || [], members: b.members || [], backupAt: at, backupSlot: slot, updatedAt: serverTimestamp() });
     });
     $("backupsModal").classList.add("hidden");
-    toast(`↩ กู้คืน${label}แล้ว (${thenCount} รายการ)`);
+    toast(`↩ ย้อนกลับไปเวลา ${fmtBackupTime(b.at)} แล้ว`);
     forceResyncFirestore("กู้คืนจากสำเนา");
   } catch (err) {
     console.error(err);
