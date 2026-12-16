@@ -9,7 +9,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, addDoc, doc, getDoc, setDoc, updateDoc,
   deleteDoc, onSnapshot, query, orderBy, limit, getDocs, serverTimestamp,
-  arrayUnion, runTransaction, deleteField, getDocFromServer
+  arrayUnion, runTransaction, deleteField, getDocFromServer,
+  where, getDocsFromServer
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
@@ -791,6 +792,11 @@ function route() {
 
   const authed = isAuthed();
 
+  if (["", "m-home", "session", "m"].includes(parts[0])) {
+    watchShuttleStock();
+    renderShuttleStock();
+  }
+
   // #/m/{id} = Temporary Manager link — ต้องใส่ PIN 4 หลักก่อน (ยกเว้น admin authed)
   // #/session/{id} = admin view — แสดง nav ถ้า authed, ล็อกถ้าไม่ authed
   if ((parts[0] === "session" || parts[0] === "m") && parts[1]) {
@@ -1283,7 +1289,7 @@ async function cloneSessionToDate(last, targetISO) {
       endTime: c.endTime || ""
     })),
     bankQR: last.bankQR || null,
-    simpleShuttleCount: !!last.simpleShuttleCount,
+    simpleShuttleCount: false,
     members: [],
     matches: [],
     status: "open",
@@ -1473,6 +1479,8 @@ function subscribeSession(id) {
   });
 }
 
+const legacyCountSessions = new Set();
+
 function renderSession() {
   if (!currentSession) return;
   const s = currentSession;
@@ -1518,6 +1526,10 @@ function renderSession() {
   if (chkSimpleShuttleCount) {
     chkSimpleShuttleCount.checked = !!s.simpleShuttleCount;
   }
+  // โหมดนับจำนวนเลิกใช้แล้ว — โชว์ตัวเลือกเฉพาะทีมเก่าที่เปิดโหมดนี้ไว้
+  if (s.simpleShuttleCount) legacyCountSessions.add(currentSessionId);
+  $("legacyCountBox")?.classList.toggle("hidden", !legacyCountSessions.has(currentSessionId));
+  renderShuttleStock();
 
   // Status badge
   const badge = $("sessionStatusBadge");
@@ -2682,6 +2694,224 @@ function addMemberOnce(arr, member) {
   const lower = (member.name || "").toLowerCase();
   return arr.some(m => m.id === member.id || (m.name || "").toLowerCase() === lower) ? arr : [...arr, member];
 }
+
+// ============================================================
+// SHUTTLE STOCK — สต็อกลูกแบด (กองกลางกองเดียว เก็บที่ settings/shuttleStock)
+// คงเหลือ = ยอดตอนกด Update ล่าสุด − ลูกที่ใช้ในเกมหลังจากนั้น
+// คิดสดจากเกมจริงทุกครั้ง (ไม่หักสะสม) → ลบ/แก้เกม หรือ Restore แล้วสต็อกตามเอง
+// ============================================================
+const SHUTTLES_PER_TUBE = 12;
+const STOCK_LOOKBACK_DAYS = 7; // ยังตามนับทีมย้อนหลังกี่วัน (เผื่อกลับไปแก้เกมของวันก่อน)
+const STOCK_DOC = doc(db, "settings", "shuttleStock");
+
+// ลูกที่ใช้จริงของ 1 ทีม = ลูกในเกม + ลูกเบิกรายคน (นับแบบเดียวกับตอนคิดเงิน)
+function sessionShuttlesUsed(s) {
+  const inMatches = (s?.matches || []).reduce((sum, m) => {
+    const players = m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+    return players.length === 0 ? sum : sum + parseShuttleCount(m.shuttleNumbers, s);
+  }, 0);
+  return inMatches + (s?.members || []).reduce((sum, m) => sum + (m.shuttlesUsed || 0), 0);
+}
+
+function stockFromDate(today) {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - STOCK_LOOKBACK_DAYS);
+  return d.toISOString().slice(0, 10);
+}
+
+function stockRemaining(stock, sessions) {
+  const used = sessions.reduce((sum, s) => {
+    if ((s.date || "") < stock.fromDate) return sum;
+    return sum + Math.max(0, sessionShuttlesUsed(s) - (stock.baseline?.[s.id] || 0));
+  }, 0);
+  return Math.max(0, (stock.count || 0) - used);
+}
+
+// เอกสารสต็อกใหม่หลังกด Update: ยอดใหม่ + จำว่าตอนนี้แต่ละทีมใช้ไปแล้วเท่าไหร่ (จะได้ไม่หักซ้ำ)
+function rebaseStock(prev, sessions, delta, today) {
+  const remaining = prev ? stockRemaining(prev, sessions) : 0;
+  const fromDate = stockFromDate(today);
+  const baseline = {};
+  sessions.forEach(s => {
+    const used = (s.date || "") >= fromDate ? sessionShuttlesUsed(s) : 0;
+    if (used) baseline[s.id] = used;
+  });
+  return { count: Math.max(0, remaining + delta), fromDate, baseline, warnTubes: prev?.warnTubes ?? 2 };
+}
+
+function stockInfo(total, warnTubes) {
+  return {
+    total,
+    tubes: Math.floor(total / SHUTTLES_PER_TUBE),
+    pcs: total % SHUTTLES_PER_TUBE,
+    warnTubes,
+    low: warnTubes > 0 && total <= warnTubes * SHUTTLES_PER_TUBE,
+  };
+}
+
+// การ์ดหน้า Home — info = null คือยังไม่เคยตั้งสต็อก, canEdit = เฉพาะ admin
+function stockCardHtml(info, canEdit) {
+  const btn = "h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 active:scale-95 transition-transform";
+  const buttons = !canEdit ? "" : `<div class="flex gap-1.5">
+      <button type="button" data-stock-act="update" class="${btn} px-2.5">Update</button>
+      ${info ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-7">⚙️</button>` : ""}
+    </div>`;
+  const chip = (n, unit, color) => `<span class="rounded-xl px-2.5 py-1 text-xl font-extrabold whitespace-nowrap ${color}">${n}<span class="text-[11px] font-semibold ml-1">${unit}</span></span>`;
+  const body = !info
+    ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">กด Update เพื่อใส่จำนวนลูกที่มีอยู่</p>`
+    : `<div class="flex items-center gap-2 mt-1">
+        <div class="flex-1 min-w-0 whitespace-nowrap">
+          <span class="text-4xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-400"}">${info.total}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">shuttles</span>
+        </div>
+        ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
+        ${chip(info.pcs, "pcs", "bg-orange-900/40 text-orange-300")}
+      </div>`;
+  return `<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm px-4 py-3 border" ${info?.low ? 'style="border-color:#fb7185 !important"' : ""}>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold ${info?.low ? "text-rose-400" : "text-slate-500 dark:text-slate-400"}">${info?.low ? "⚠️ Low stock" : "🏸 Shuttle Stock"}</span>
+        ${buttons}
+      </div>
+      ${body}
+    </div>`;
+}
+
+// แถวเดียวในหน้าจัดเกม (ดูอย่างเดียว)
+function stockRowHtml(info) {
+  const chip = (n, unit, color) => `<span class="rounded-lg px-2 py-0.5 text-base font-extrabold whitespace-nowrap ${color}">${n}<span class="text-[11px] font-semibold ml-1">${unit}</span></span>`;
+  return `<div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
+      <span class="text-xs font-bold ${info.low ? "text-rose-400" : "text-slate-600 dark:text-slate-400"}">${info.low ? "⚠️ Low stock" : "🏸 Stock"}</span>
+      <span class="flex items-center gap-1.5">
+        <span class="text-2xl font-black tabular-nums mr-1 ${info.low ? "text-rose-400" : "text-emerald-400"}">${info.total}</span>
+        ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
+        ${chip(info.pcs, "pcs", "bg-orange-900/40 text-orange-300")}
+      </span>
+    </div>`;
+}
+
+let shuttleStock = null;     // เอกสาร settings/shuttleStock
+let stockSessions = null;    // ทีมตั้งแต่ shuttleStock.fromDate
+let stockLoaded = false;
+let stockDocUnsub = null;
+let stockSessionsUnsub = null;
+let stockSessionsFrom = null;
+
+function watchShuttleStock() {
+  if (stockDocUnsub) return;
+  stockDocUnsub = onSnapshot(STOCK_DOC, snap => {
+    if (!snap.exists() && snap.metadata.fromCache) return; // ยังไม่ได้คำตอบจาก server
+    const data = snap.exists() ? snap.data() : null;
+    shuttleStock = data?.fromDate ? data : null;
+    stockLoaded = true;
+    if (shuttleStock) watchStockSessions(shuttleStock.fromDate);
+    renderShuttleStock();
+  }, err => { console.warn("[Stock] listen failed:", err); stockDocUnsub = null; });
+}
+
+function watchStockSessions(fromDate) {
+  if (fromDate === stockSessionsFrom) return;
+  stockSessionsUnsub?.();
+  stockSessionsFrom = fromDate;
+  stockSessionsUnsub = onSnapshot(query(SESSIONS, where("date", ">=", fromDate)), snap => {
+    stockSessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderShuttleStock();
+  }, err => { console.warn("[Stock] sessions listen failed:", err); stockSessionsFrom = null; });
+}
+
+function currentStockInfo() {
+  if (!shuttleStock || !stockSessions) return null;
+  // ทีมที่เปิดอยู่ใช้ข้อมูลบนจอ เพื่อให้ตัวเลขลดทันทีที่ใส่ลูก
+  const sessions = stockSessions.map(s => (s.id === currentSessionId && currentSession) ? { ...currentSession, id: s.id } : s);
+  return stockInfo(stockRemaining(shuttleStock, sessions), shuttleStock.warnTubes ?? 2);
+}
+
+function renderShuttleStock() {
+  const info = currentStockInfo();
+  const admin = isAuthed();
+  const ready = stockLoaded && (!shuttleStock || !!stockSessions);
+  const put = (id, html) => {
+    const el = $(id);
+    if (!el) return;
+    el.innerHTML = html;
+    el.classList.toggle("hidden", !html);
+  };
+  put("stockHome", ready && (info || admin) ? stockCardHtml(info, admin) : "");
+  put("stockManagerHome", info ? stockCardHtml(info, false) : "");
+  put("stockSession", info ? stockRowHtml(info) : "");
+  put("stockModalChip", info
+    ? `<span class="rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap ${info.low ? "border-rose-400 text-rose-400" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"}">${info.low ? "⚠️" : "🏸"} <b class="text-sm ${info.low ? "" : "text-emerald-400"}">${info.total}</b> left</span>`
+    : "");
+}
+
+// อ่าน-คำนวณ-เขียนใน transaction: admin 2 เครื่องกดพร้อมกันได้ครบทั้งสองยอด
+async function saveShuttleStock(delta) {
+  const today = todayISO();
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(STOCK_DOC);
+    const prev = snap.exists() && snap.data().fromDate ? snap.data() : null;
+    const from = prev ? prev.fromDate : stockFromDate(today);
+    const got = await getDocsFromServer(query(SESSIONS, where("date", ">=", from)));
+    const sessions = got.docs.map(d => ({ id: d.id, ...d.data() }));
+    tx.set(STOCK_DOC, { ...rebaseStock(prev, sessions, delta, today), updatedAt: serverTimestamp() });
+  });
+}
+
+const stockNumber = (id) => parseInt($(id).value, 10) || 0;
+const stockDelta = () => stockNumber("fldStockTubes") * SHUTTLES_PER_TUBE + stockNumber("fldStockPcs");
+
+function renderStockPreview() {
+  const now = currentStockInfo()?.total || 0;
+  $("stockPreview").textContent = `${now} → ${Math.max(0, now + stockDelta())} shuttles`;
+  const warn = Math.max(0, stockNumber("fldStockWarn"));
+  $("stockWarnPreview").textContent = warn ? `or less (${warn * SHUTTLES_PER_TUBE} shuttles)` : "warning is off";
+}
+
+document.addEventListener("click", e => {
+  const act = e.target.closest("[data-stock-act]")?.dataset.stockAct;
+  if (act && isAuthed()) {
+    $("fldStockTubes").value = 0;
+    $("fldStockPcs").value = 0;
+    $("fldStockWarn").value = shuttleStock?.warnTubes ?? 2;
+    renderStockPreview();
+    $(act === "warn" ? "stockWarnModal" : "stockUpdateModal").classList.remove("hidden");
+    return;
+  }
+  const step = e.target.closest("[data-stock-step]");
+  if (step) {
+    const input = $(step.dataset.stockStep);
+    const next = stockNumber(step.dataset.stockStep) + Number(step.dataset.by);
+    input.value = input.min === "0" ? Math.max(0, next) : next;
+    renderStockPreview();
+    return;
+  }
+  const close = e.target.closest("[data-stock-close]");
+  if (close) $(close.dataset.stockClose).classList.add("hidden");
+});
+
+["fldStockTubes", "fldStockPcs", "fldStockWarn"].forEach(id => $(id)?.addEventListener("input", renderStockPreview));
+
+$("btnSaveStock")?.addEventListener("click", async () => {
+  if (!isAuthed()) return;
+  const btn = $("btnSaveStock");
+  btn.disabled = true; // กันกดสองครั้งแล้วบวกซ้ำ
+  try {
+    await saveShuttleStock(stockDelta());
+    $("stockUpdateModal").classList.add("hidden");
+    toast("อัปเดตสต็อกแล้ว ✓");
+  } catch (err) {
+    console.error(err);
+    toast("บันทึกสต็อกไม่สำเร็จ (เน็ตหลุด?) — กดใหม่อีกครั้ง", 4000);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("btnSaveStockWarn")?.addEventListener("click", () => {
+  if (!isAuthed()) return;
+  setDoc(STOCK_DOC, { warnTubes: Math.max(0, stockNumber("fldStockWarn")) }, { merge: true })
+    .catch(err => { console.error(err); toast("บันทึกการเตือนไม่สำเร็จ"); });
+  $("stockWarnModal").classList.add("hidden");
+});
 
 // ---------- กู้คืนจากสำเนาสำรอง ----------
 function fmtBackupTime(at) {

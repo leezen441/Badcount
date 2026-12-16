@@ -480,6 +480,104 @@ await test("calcTotals cache: แก้ข้อมูลช่องไหน�
 });
 
 // ---------------------------------------------------------------------------
+// Shuttle Stock (สต็อกลูกแบด) — คงเหลือคิดสดจากเกมจริง
+// (สำเนาอื่นที่ส่ง path เข้ามาและยังไม่มีฟีเจอร์นี้ จะข้ามส่วนนี้ — ตัวหลักต้องมีเสมอ)
+// ---------------------------------------------------------------------------
+const hasStock = !process.argv[2] || /^function stockRemaining\s*\(/m.test(SRC);
+if (hasStock) {
+  const stockCtx = () => {
+    const ctx = { console, JSON, Math, Array, Object, String, Number, Date, isNaN, parseInt, currentSession: null };
+    vm.createContext(ctx);
+    vm.runInContext([
+      extractLine(/^const SHUTTLES_PER_TUBE = .*$/m, "SHUTTLES_PER_TUBE"),
+      extractLine(/^const STOCK_LOOKBACK_DAYS = .*$/m, "STOCK_LOOKBACK_DAYS"),
+      ...["parseShuttleCount", "sessionShuttlesUsed", "stockFromDate", "stockRemaining",
+          "rebaseStock", "stockInfo", "stockCardHtml"].map(extractFunction),
+    ].join("\n\n"), ctx);
+    return (code, vars = {}) => { Object.assign(ctx, clone(vars)); return clone(vm.runInContext(code, ctx)); };
+  };
+  const game = (id, nums) => ({ id, players: ["a", "b", "c", "d"], shuttleNumbers: nums });
+  const team = (id, date, nums, extra = 0) => ({
+    id, date, matches: nums.map((n, i) => game(`${id}g${i}`, n)), members: [{ id: "a", shuttlesUsed: extra }],
+  });
+
+  await test("สต็อก: ลูกที่ใช้ = เบอร์ในเกม + ลูกเบิกรายคน (ทีมเก่าโหมดนับจำนวนก็ถูก)", async () => {
+    const run = stockCtx();
+    eq(run("sessionShuttlesUsed(s)", { s: team("T", "2026-12-20", ["1-3", "5"], 2) }), 6, "numbers + extras");
+    const noPlayers = { matches: [{ id: "x", players: [], shuttleNumbers: "1-4" }], members: [] };
+    eq(run("sessionShuttlesUsed(s)", { s: noPlayers }), 0, "game without players is not billed, not deducted");
+    eq(run("sessionShuttlesUsed(s)", { s: { ...team("T", "2026-12-20", ["3"]), simpleShuttleCount: true } }), 3, "count mode");
+  });
+
+  await test("สต็อก: กด Update ครั้งแรก ลูกที่ใช้ไปก่อนหน้าไม่ถูกหักซ้ำ หลังจากนั้นหักตามเกม", async () => {
+    const run = stockCtx();
+    const before = [team("old", "2026-12-01", ["1-9"]), team("now", "2026-12-20", ["1-5"])];
+    const stock = run("rebaseStock(null, sessions, 120, '2026-12-20')", { sessions: before });
+    eq(run("stockRemaining(stock, sessions)", { stock, sessions: before }), 120, "right after Update");
+    const after = [before[0], team("now", "2026-12-20", ["1-5", "6-7"]), team("next", "2026-12-27", ["1-4"])];
+    eq(run("stockRemaining(stock, sessions)", { stock, sessions: after }), 114, "120 - 2 new - 4 next week");
+    const deleted = [before[0], team("now", "2026-12-20", ["1-5"]), after[2]];
+    eq(run("stockRemaining(stock, sessions)", { stock, sessions: deleted }), 116, "deleting a game gives shuttles back");
+    const older = [team("old", "2026-12-01", ["1-30"]), before[1]];
+    eq(run("stockRemaining(stock, sessions)", { stock, sessions: older }), 120, "teams older than the window never count");
+  });
+
+  await test("สต็อก: Update บวก/ลบจากยอดปัจจุบัน ไม่ต่ำกว่า 0 และจำค่าเตือนไว้", async () => {
+    const run = stockCtx();
+    const s1 = [team("T", "2026-12-20", [])];
+    const first = { ...run("rebaseStock(null, sessions, 40, '2026-12-20')", { sessions: s1 }), warnTubes: 3 };
+    const s2 = [team("T", "2026-12-20", ["1-10"])];
+    const added = run("rebaseStock(prev, sessions, 60, '2026-12-21')", { prev: first, sessions: s2 });
+    eq(run("stockRemaining(stock, sessions)", { stock: added, sessions: s2 }), 90, "40 - 10 + 60");
+    eq(added.warnTubes, 3, "warnTubes kept");
+    const removed = run("rebaseStock(prev, sessions, -500, '2026-12-22')", { prev: added, sessions: s2 });
+    eq(run("stockRemaining(stock, sessions)", { stock: removed, sessions: s2 }), 0, "never negative");
+  });
+
+  await test("สต็อก: แปลงเป็นหลอด+ลูก และเตือนเมื่อเหลือ ≤ ที่ตั้ง (0 = ปิดเตือน)", async () => {
+    const run = stockCtx();
+    const info = run("stockInfo(40, 2)");
+    eq(`${info.total}/${info.tubes}/${info.pcs}/${info.low}`, "40/3/4/false", "40 shuttles");
+    eq(run("stockInfo(36, 3)").low, true, "exactly at threshold");
+    eq(run("stockInfo(37, 3)").low, false, "one above");
+    eq(run("stockInfo(0, 0)").low, false, "0 turns warning off");
+  });
+
+  await test("สต็อก: มีเฉพาะ admin ที่เห็นปุ่ม Update และตั้งค่าเตือน", async () => {
+    const run = stockCtx();
+    const admin = run("stockCardHtml(stockInfo(40, 2), true)");
+    const helper = run("stockCardHtml(stockInfo(40, 2), false)");
+    assert(admin.includes('data-stock-act="update"') && admin.includes('data-stock-act="warn"'), "admin buttons missing");
+    assert(!helper.includes("data-stock-act"), "helper must be view only");
+  });
+
+  await test("สต็อก: admin 2 เครื่องกด Update พร้อมกัน → ได้ครบทั้งสองยอด", async () => {
+    const srv = makeServer();
+    const sessions = [team("T", "2026-12-20", ["1-2"])];
+    const makeAdmin = () => {
+      const phone = makePhone(srv, "T", sessions[0]);
+      Object.assign(phone.ctx, {
+        STOCK_DOC: { path: "settings/shuttleStock", id: "shuttleStock" }, SESSIONS: {},
+        query: () => ({}), where: () => ({}), todayISO: () => "2026-12-20",
+        getDocsFromServer: async () => ({ docs: sessions.map((x) => ({ id: x.id, data: () => clone(x) })) }),
+      });
+      phone.run([
+        extractLine(/^const STOCK_LOOKBACK_DAYS = .*$/m, "STOCK_LOOKBACK_DAYS").replace("const", "var"),
+        ...["parseShuttleCount", "sessionShuttlesUsed", "stockFromDate", "stockRemaining",
+            "rebaseStock", "saveShuttleStock"].map(extractFunction),
+      ].join("\n\n"));
+      return phone;
+    };
+    await Promise.all([makeAdmin().run("saveShuttleStock(60)"), makeAdmin().run("saveShuttleStock(12)")]);
+    eq(srv.docs.get("settings/shuttleStock").count, 72, "both updates applied");
+  });
+
+  await test("ทีมใหม่ใช้ระบบเบอร์ลูก ไม่คัดลอกโหมดนับจำนวนจากทีมก่อน", async () => {
+    assert(!/simpleShuttleCount:\s*!!/.test(SRC), "a new team still copies simpleShuttleCount");
+  });
+}
+
+// ---------------------------------------------------------------------------
 // 6) Version / cache bump (only when index.html & sw.js sit next to app.js)
 // ---------------------------------------------------------------------------
 const indexPath = path.join(appDir, "index.html");
