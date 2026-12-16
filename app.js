@@ -2761,7 +2761,7 @@ function stockCardHtml(info, canEdit) {
     ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">กด Update เพื่อใส่จำนวนลูกที่มีอยู่</p>`
     : `<div class="flex items-center gap-2 mt-1">
         <div class="flex-1 min-w-0 whitespace-nowrap">
-          <span class="text-4xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-400"}">${info.total}</span>
+          <span class="text-4xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-600"}">${info.total}</span>
           <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">shuttles</span>
         </div>
         ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
@@ -2782,7 +2782,16 @@ function stockRowHtml(info) {
   return `<div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
       <span class="text-xs font-bold ${info.low ? "text-rose-400" : "text-slate-600 dark:text-slate-400"}">${info.low ? "⚠️ Low stock" : "🏸 Stock"}</span>
       <span class="flex items-center gap-1.5">
-        <span class="text-2xl font-black tabular-nums mr-1 ${info.low ? "text-rose-400" : "text-emerald-400"}">${info.total}</span>
+        <span class="text-2xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-600"}">${info.total}</span>
+        <svg data-icon="shuttle" viewBox="0 0 24 24" class="w-5 h-5 shrink-0 mr-1 ${info.low ? "text-rose-400" : "text-emerald-600"}" fill="currentColor" role="img" aria-label="shuttlecock">
+          <g transform="rotate(45 12 12)">
+            <path d="M8.4 13.8 3.4 5.6C4.4 3.4 6.8 3 8.6 4.6l1.9 9.2z"/>
+            <path d="M11.3 13.8 9.7 4.3c.8-2.2 3.8-2.2 4.6 0l-1.6 9.5z"/>
+            <path d="m13.5 13.8 1.9-9.2c1.8-1.6 4.2-1.2 5.2 1l-5 8.2z"/>
+            <rect x="8.2" y="14.6" width="7.6" height="1.5" rx=".75"/>
+            <path d="M8.2 16.9h7.6a3.8 3.8 0 0 1-7.6 0z"/>
+          </g>
+        </svg>
         ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
         ${chip(info.pcs, "pcs", "bg-orange-900/40 text-orange-300")}
       </span>
@@ -2839,7 +2848,7 @@ function renderShuttleStock() {
   put("stockManagerHome", info ? stockCardHtml(info, false) : "");
   put("stockSession", info ? stockRowHtml(info) : "");
   put("stockModalChip", info
-    ? `<span class="rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap ${info.low ? "border-rose-400 text-rose-400" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"}">${info.low ? "⚠️" : "🏸"} <b class="text-sm ${info.low ? "" : "text-emerald-400"}">${info.total}</b> left</span>`
+    ? `<span class="rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap ${info.low ? "border-rose-400 text-rose-400" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"}">${info.low ? "⚠️" : "🏸"} <b class="text-sm ${info.low ? "" : "text-emerald-600"}">${info.total}</b> left</span>`
     : "");
 }
 

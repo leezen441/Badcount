@@ -492,7 +492,7 @@ if (hasStock) {
       extractLine(/^const SHUTTLES_PER_TUBE = .*$/m, "SHUTTLES_PER_TUBE"),
       extractLine(/^const STOCK_LOOKBACK_DAYS = .*$/m, "STOCK_LOOKBACK_DAYS"),
       ...["parseShuttleCount", "sessionShuttlesUsed", "stockFromDate", "stockRemaining",
-          "rebaseStock", "stockInfo", "stockCardHtml"].map(extractFunction),
+          "rebaseStock", "stockInfo", "stockCardHtml", "stockRowHtml"].map(extractFunction),
     ].join("\n\n"), ctx);
     return (code, vars = {}) => { Object.assign(ctx, clone(vars)); return clone(vm.runInContext(code, ctx)); };
   };
@@ -549,6 +549,16 @@ if (hasStock) {
     const helper = run("stockCardHtml(stockInfo(40, 2), false)");
     assert(admin.includes('data-stock-act="update"') && admin.includes('data-stock-act="warn"'), "admin buttons missing");
     assert(!helper.includes("data-stock-act"), "helper must be view only");
+  });
+
+  await test("สต็อก: แถวในหน้าจัดเกมมีไอคอนลูกแบดต่อท้ายตัวเลข", async () => {
+    const run = stockCtx();
+    const row = run("stockRowHtml(stockInfo(18, 2))");
+    assert(/>18<\/span>\s*<svg data-icon="shuttle"/.test(row), "shuttle icon should follow the number");
+    const ok = run("stockRowHtml(stockInfo(40, 2))");
+    assert(/rotate\(45 12 12\)/.test(ok), "tilted shuttle (design D)");
+    assert(!/text-emerald-400/.test(ok + run("stockCardHtml(stockInfo(40, 2), true)")), "stock accent must use the theme colour (text-emerald-600)");
+    assert(/<svg data-icon="shuttle"[^>]*text-emerald-600/.test(ok), "icon follows the theme colour");
   });
 
   await test("สต็อก: admin 2 เครื่องกด Update พร้อมกัน → ได้ครบทั้งสองยอด", async () => {
