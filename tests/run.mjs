@@ -570,15 +570,15 @@ if (hasStock) {
     assert(run("stockCardHtml(stockInfo(18, 2), true)").includes("1 tube + 6 pcs"), "singular caption");
   });
 
-  await test("สต็อก: หลอดเยอะมาก การ์ดวาดไม่เกิน 4 ช่อง (คงความสูงเต็ม) แถววาด 8 + บอกจำนวนที่เหลือ", async () => {
+  await test("สต็อก: หลอดเยอะมาก การ์ดและแถววาดไม่เกิน 4 ช่อง + บอกจำนวนที่เหลือ", async () => {
     const run = stockCtx();
     const card = run("stockCardHtml(stockInfo(200, 2), true)");
     eq(tubesIn(card), "12,12,8", "card: 2 full + the loose one, +N takes the 4th slot");
     assert(card.includes(">+14<"), "card hidden tube count");
     assert(/class="bc-stock-num bc-stock-num-long">200<\/span>/.test(card), "number stays exact, smaller for 3 digits");
     const row = run("stockRowHtml(stockInfo(200, 2))");
-    eq(tubesIn(row), "12,12,12,12,12,12,12,8", "row keeps 8 tubes");
-    assert(row.includes(">+9<"), "row hidden tube count");
+    eq(tubesIn(row), "12,12,8", "row uses the same 4 slots");
+    assert(row.includes(">+14<"), "row hidden tube count");
   });
 
   await test("สต็อก: admin กดที่ตัวเลขเพื่อ Update (ไม่มีปุ่ม Update แยก) การ์ดไม่มีเฟืองแล้ว", async () => {
@@ -628,6 +628,16 @@ if (hasStock) {
   });
 }
 if (hasStock) {
+  await test("สต็อก: แถวหน้าจัดเกมเป็นบรรทัดเดียว — เลขนำ ชื่อ+จำนวนหลอดตาม", async () => {
+    const ctx = vm.createContext({ Math, Array, String });
+    vm.runInContext([extractLine(/^const SHUTTLES_PER_TUBE = .*$/m, "SHUTTLES_PER_TUBE"), extractLine(/^const STOCK_MAX_TUBES = .*$/m, "STOCK_MAX_TUBES"),
+      ...["stockInfo", "stockDigitsHtml", "stockTubesSvg", "stockRowHtml"].map(extractFunction)].join("\n\n"), ctx);
+    const row = vm.runInContext("stockRowHtml(stockInfo(40, 2))", ctx);
+    assert(/<span class="bc-stock-num bc-stock-num-sm">40<\/span>\s*<div class="shrink-0">\s*<div class="bc-stock-title">Stock<\/div>\s*<div class="bc-stock-caption">shuttles · 3 tubes \+ 4 pcs<\/div>/.test(row), "number, then title over tube count");
+    const low = vm.runInContext("stockRowHtml(stockInfo(18, 2))", ctx);
+    assert(low.includes(">Low stock</div>") && low.includes("shuttles · 1 tube + 6 pcs"), "low + singular");
+  });
+
   await test("สต็อก: กดเฟืองในหน้าต่าง Update → เปิดซ้อนด้านบน (ห้ามปิดหน้า Update ไม่งั้นระบบ Back ปิดทั้งคู่) และเลขที่พิมพ์ไว้ไม่หาย", async () => {
     const from = SRC.indexOf('document.addEventListener("click", e => {\n  const act = e.target.closest("[data-stock-act]")');
     assert(from >= 0, "stock click handler not found");

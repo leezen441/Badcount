@@ -2750,7 +2750,7 @@ function stockInfo(total, warnTubes) {
 }
 
 // ---------- หน้าตาสต็อก: ตัวเลขใหญ่ + หลอดใสเรียงลูกแบด ----------
-const STOCK_MAX_TUBES = 8; // วาดสูงสุดกี่หลอด ที่เกินจะบอกเป็น +N
+const STOCK_MAX_TUBES = 4; // วาดสูงสุดกี่ช่อง (หลอดจะได้สูงเต็ม) เกินนั้นเป็น 3 หลอด + "+N"
 
 function stockDigitsHtml(total, size = "") {
   const cls = ["bc-stock-num", size, String(total).length > 2 ? "bc-stock-num-long" : ""].filter(Boolean).join(" ");
@@ -2758,11 +2758,12 @@ function stockDigitsHtml(total, size = "") {
 }
 
 // หลอดเต็ม = 12 ลูก, หลอดสุดท้าย = ลูกเศษ; สต็อกหมดแสดงหลอดเปล่า 1 หลอด
-function stockTubesSvg(total, maxTubes = STOCK_MAX_TUBES) {
+function stockTubesSvg(total) {
   const full = Math.floor(total / SHUTTLES_PER_TUBE);
   const loose = total % SHUTTLES_PER_TUBE;
   const all = Array(full).fill(SHUTTLES_PER_TUBE);
   if (loose || !full) all.push(loose);
+  const maxTubes = all.length > STOCK_MAX_TUBES ? STOCK_MAX_TUBES - 1 : STOCK_MAX_TUBES; // "+N" กินที่ 1 ช่อง
   const hidden = Math.max(0, all.length - maxTubes);
   const tubes = hidden ? [...all.slice(0, maxTubes - 1), all[all.length - 1]] : all;
 
@@ -2805,7 +2806,6 @@ function stockCardHtml(info, canEdit) {
   }
   const caption = `<span class="bc-stock-unit">shuttles</span>${info.tubes} tube${info.tubes === 1 ? "" : "s"} + ${info.pcs} pcs`;
   const number = `${stockDigitsHtml(info.total)}<span class="bc-stock-caption">${caption}</span>`;
-  const slots = Math.ceil(info.total / SHUTTLES_PER_TUBE) > 4 ? 3 : 4; // "+N" กินที่ 1 ช่อง หลอดจะได้สูงเต็มการ์ด
   const tap = canEdit
     ? `<button type="button" data-stock-act="update" aria-label="Update stock, ${info.total} shuttles" class="bc-stock-tap">${number}</button>`
     : `<div class="bc-stock-tap">${number}</div>`;
@@ -2816,19 +2816,23 @@ function stockCardHtml(info, canEdit) {
           <div class="flex items-center h-[26px]">${title}</div>
           ${tap}
         </div>
-        <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total, slots)}</div>
+        <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total)}</div>
       </div>
     </div>`;
 }
 
 // แถวเดียวในหน้าจัดเกม (ดูอย่างเดียว)
 function stockRowHtml(info) {
-  return `<div class="bc-stock bc-stock-row ${info.low ? "bc-stock-low" : ""} flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
+  return `<div class="bc-stock bc-stock-row ${info.low ? "bc-stock-low" : ""} bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"} px-4 py-1.5">
       <span class="bc-stock-glow" aria-hidden="true"></span>
-      <span class="bc-stock-title relative">${info.low ? "Low stock" : "Stock"}</span>
-      <span class="relative ml-auto">${stockDigitsHtml(info.total, "bc-stock-num-sm")}</span>
-      <span class="bc-stock-caption relative">shuttles</span>
-      <div class="flex-1 min-w-0 relative h-[46px]">${stockTubesSvg(info.total)}</div>
+      <div class="relative flex items-center gap-3">
+        ${stockDigitsHtml(info.total, "bc-stock-num-sm")}
+        <div class="shrink-0">
+          <div class="bc-stock-title">${info.low ? "Low stock" : "Stock"}</div>
+          <div class="bc-stock-caption">shuttles · ${info.tubes} tube${info.tubes === 1 ? "" : "s"} + ${info.pcs} pcs</div>
+        </div>
+        <div class="flex-1 min-w-0 relative self-stretch min-h-[52px]">${stockTubesSvg(info.total)}</div>
+      </div>
     </div>`;
 }
 
