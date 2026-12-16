@@ -549,7 +549,7 @@ if (hasStock) {
     const run = stockCtx();
     const admin = run("stockCardHtml(stockInfo(40, 2), true)");
     const helper = run("stockCardHtml(stockInfo(40, 2), false)");
-    assert(admin.includes('data-stock-act="update"') && admin.includes('data-stock-act="warn"'), "admin buttons missing");
+    assert(admin.includes('data-stock-act="update"'), "admin can update");
     assert(!helper.includes("data-stock-act"), "helper must be view only");
   });
 
@@ -581,12 +581,13 @@ if (hasStock) {
     assert(row.includes(">+9<"), "row hidden tube count");
   });
 
-  await test("สต็อก: admin กดที่ตัวเลขเพื่อ Update (ไม่มีปุ่ม Update แยก) เฟืองอยู่ท้ายการ์ด", async () => {
+  await test("สต็อก: admin กดที่ตัวเลขเพื่อ Update (ไม่มีปุ่ม Update แยก) การ์ดไม่มีเฟืองแล้ว", async () => {
     const run = stockCtx();
     const admin = run("stockCardHtml(stockInfo(40, 2), true)");
     assert(/<button[^>]*data-stock-act="update"[^>]*>\s*<span class="bc-stock-num/.test(admin), "number is the update button");
     assert(!/>\s*Update\s*</.test(admin), "no separate Update button");
-    assert(admin.indexOf('data-stock-act="warn"') > admin.indexOf('class="bc-stock-tubes"'), "gear sits after the tubes (right corner)");
+    assert(!admin.includes('data-stock-act="warn"'), "gear moved into the Update window");
+    assert(/class="bc-stock [^"]*\bpr-10\b/.test(admin), "tubes keep their old place, 40px in from the right edge");
     const helper = run("stockCardHtml(stockInfo(40, 2), false)");
     assert(!helper.includes("<button"), "helper has nothing to press");
     assert(/>\s*Update\s*</.test(run("stockCardHtml(null, true)")), "never set up yet: keep the Update button");
@@ -626,6 +627,37 @@ if (hasStock) {
     assert(!/simpleShuttleCount:\s*!!/.test(SRC), "a new team still copies simpleShuttleCount");
   });
 }
+if (hasStock) {
+  await test("สต็อก: กดเฟืองในหน้าต่าง Update → เปิดซ้อนด้านบน (ห้ามปิดหน้า Update ไม่งั้นระบบ Back ปิดทั้งคู่) และเลขที่พิมพ์ไว้ไม่หาย", async () => {
+    const from = SRC.indexOf('document.addEventListener("click", e => {\n  const act = e.target.closest("[data-stock-act]")');
+    assert(from >= 0, "stock click handler not found");
+    const code = SRC.slice(from, SRC.indexOf("\n});\n", from) + 4);
+    const els = {};
+    const el = (id) => els[id] ||= { value: "", hidden: true, classList: {
+      add: () => { els[id].hidden = true; }, remove: () => { els[id].hidden = false; }, toggle: (_c, on) => { els[id].hidden = on; } } };
+    let click;
+    vm.runInContext(code, vm.createContext({
+      document: { addEventListener: (_t, fn) => { click = fn; } }, $: el, isAuthed: () => true,
+      shuttleStock: { warnTubes: 3 }, renderStockPreview: () => {}, stockNumber: () => 0 }));
+    const press = (act) => click({ target: { closest: (sel) => sel === "[data-stock-act]" ? { dataset: { stockAct: act } } : null } });
+    press("update");
+    el("fldStockTubes").value = 4;
+    press("warn");
+    eq(els.stockWarnModal.hidden, false, "warning window opens");
+    eq(els.stockUpdateModal.hidden, false, "update window stays underneath");
+    eq(els.fldStockTubes.value, 4, "typed tubes are kept");
+    eq(els.fldStockWarn.value, 3, "current warning level is loaded");
+  });
+}
+
+if (hasStock && !process.argv[2]) {
+  await test("สต็อก: เฟืองตั้งค่าเตือนอยู่ในหน้าต่าง Update stock", async () => {
+    const html = fs.readFileSync(path.join(path.dirname(path.resolve(import.meta.dirname, "../app.js")), "index.html"), "utf8");
+    const modal = html.slice(html.indexOf('id="stockUpdateModal"'), html.indexOf('id="stockWarnModal"'));
+    assert(/<button[^>]*id="btnStockWarnOpen"[^>]*data-stock-act="warn"/.test(modal), "gear button inside the update window");
+  });
+}
+
 
 // ---------------------------------------------------------------------------
 // 6) Version / cache bump (only when index.html & sw.js sit next to app.js)

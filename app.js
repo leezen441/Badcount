@@ -2809,10 +2809,7 @@ function stockCardHtml(info, canEdit) {
   const tap = canEdit
     ? `<button type="button" data-stock-act="update" aria-label="Update stock, ${info.total} shuttles" class="bc-stock-tap">${number}</button>`
     : `<div class="bc-stock-tap">${number}</div>`;
-  const gear = canEdit
-    ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-[26px] shrink-0 self-start">⚙️</button>`
-    : "";
-  return `<div class="${box} ${info.low ? "bc-stock-low" : ""} pl-4 pr-2 py-1.5" ${info.low ? 'style="border-color:#fb7185 !important"' : ""}>
+  return `<div class="${box} ${info.low ? "bc-stock-low" : ""} pl-4 pr-10 py-1.5" ${info.low ? 'style="border-color:#fb7185 !important"' : ""}>
       <span class="bc-stock-glow" aria-hidden="true"></span>
       <div class="relative flex items-stretch gap-1.5">
         <div class="shrink-0 py-0.5">
@@ -2820,7 +2817,6 @@ function stockCardHtml(info, canEdit) {
           ${tap}
         </div>
         <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total, slots)}</div>
-        ${gear}
       </div>
     </div>`;
 }
@@ -2916,10 +2912,13 @@ function renderStockPreview() {
 document.addEventListener("click", e => {
   const act = e.target.closest("[data-stock-act]")?.dataset.stockAct;
   if (act && isAuthed()) {
-    $("fldStockTubes").value = 0;
-    $("fldStockPcs").value = 0;
+    if (act !== "warn") { // เฟืองเปิดซ้อนบนหน้าต่าง Update → ห้ามล้างเลขที่พิมพ์ค้างไว้
+      $("fldStockTubes").value = 0;
+      $("fldStockPcs").value = 0;
+    }
     $("fldStockWarn").value = shuttleStock?.warnTubes ?? 2;
     renderStockPreview();
+    $("btnStockWarnOpen").classList.toggle("hidden", !shuttleStock); // ตั้งค่าเตือนได้หลังมีสต็อกแล้ว
     $(act === "warn" ? "stockWarnModal" : "stockUpdateModal").classList.remove("hidden");
     return;
   }
