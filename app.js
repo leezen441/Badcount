@@ -2749,13 +2749,12 @@ function stockInfo(total, warnTubes) {
   };
 }
 
-// ---------- หน้าตาสต็อก: ตัวเลขป้ายพลิก + หลอดใสเรียงลูกแบด ----------
+// ---------- หน้าตาสต็อก: ตัวเลขใหญ่ + หลอดใสเรียงลูกแบด ----------
 const STOCK_MAX_TUBES = 8; // วาดสูงสุดกี่หลอด ที่เกินจะบอกเป็น +N
 
 function stockDigitsHtml(total, size = "") {
-  const digits = String(total);
-  const cls = `bc-stock-flip ${size} ${digits.length > 2 ? "bc-stock-flip-long" : ""}`.replace(/\s+/g, " ").trim();
-  return `<span class="${cls}" role="img" aria-label="${total}">${[...digits].map(d => `<b>${d}</b>`).join("")}</span>`;
+  const cls = ["bc-stock-num", size, String(total).length > 2 ? "bc-stock-num-long" : ""].filter(Boolean).join(" ");
+  return `<span class="${cls}">${total}</span>`;
 }
 
 // หลอดเต็ม = 12 ลูก, หลอดสุดท้าย = ลูกเศษ; สต็อกหมดแสดงหลอดเปล่า 1 หลอด
@@ -2825,7 +2824,7 @@ function stockRowHtml(info) {
   return `<div class="bc-stock bc-stock-row ${info.low ? "bc-stock-low" : ""} flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
       <span class="bc-stock-glow" aria-hidden="true"></span>
       <span class="bc-stock-title relative">${info.low ? "Low stock" : "Stock"}</span>
-      <span class="relative ml-auto">${stockDigitsHtml(info.total, "bc-stock-flip-sm")}</span>
+      <span class="relative ml-auto">${stockDigitsHtml(info.total, "bc-stock-num-sm")}</span>
       <span class="bc-stock-caption relative">shuttles</span>
       <div class="flex-1 min-w-0 relative h-[46px]">${stockTubesSvg(info.total)}</div>
     </div>`;

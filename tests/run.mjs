@@ -556,11 +556,11 @@ if (hasStock) {
   const tubesIn = (html) => [...html.matchAll(/data-tube="(\d+)"/g)].map(m => Number(m[1])).join(",");
   const drawn = (html) => (html.match(/class="bc-stock-band"/g) || []).length;
 
-  await test("สต็อก: การ์ด/แถวแสดงตัวเลขป้ายพลิก + หลอดตามจำนวนจริง", async () => {
+  await test("สต็อก: การ์ด/แถวแสดงตัวเลขเต็มคำ + หลอดตามจำนวนจริง", async () => {
     const run = stockCtx();
     for (const fn of ["stockCardHtml(stockInfo(40, 2), true)", "stockRowHtml(stockInfo(40, 2))"]) {
       const html = run(fn);
-      assert(/class="bc-stock-flip[^"]*"[^>]*aria-label="40"[^>]*><b>4<\/b><b>0<\/b>/.test(html), "flip digits: " + fn);
+      assert(/class="bc-stock-num[^"]*">40<\/span>/.test(html), "plain number, no flip panels: " + fn);
       eq(tubesIn(html), "12,12,12,4", "3 full tubes + 4 loose: " + fn);
       eq(drawn(html), 40, "one drawn shuttle per shuttle in stock: " + fn);
     }
@@ -575,7 +575,7 @@ if (hasStock) {
     const html = run("stockCardHtml(stockInfo(200, 2), true)");
     eq(tubesIn(html), "12,12,12,12,12,12,12,8", "7 full + the loose one");
     assert(html.includes(">+9<"), "hidden tube count");
-    assert(/aria-label="200"/.test(html), "number stays exact");
+    assert(/class="bc-stock-num bc-stock-num-long">200<\/span>/.test(html), "number stays exact, smaller for 3 digits");
   });
 
   await test("สต็อก: ใกล้หมดแล้วการ์ดและแถวเปลี่ยนเป็นสีเตือน", async () => {
