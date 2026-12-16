@@ -2749,52 +2749,85 @@ function stockInfo(total, warnTubes) {
   };
 }
 
+// ---------- หน้าตาสต็อก: ตัวเลขป้ายพลิก + หลอดใสเรียงลูกแบด ----------
+const STOCK_MAX_TUBES = 8; // วาดสูงสุดกี่หลอด ที่เกินจะบอกเป็น +N
+
+function stockDigitsHtml(total, size = "") {
+  const digits = String(total);
+  const cls = `bc-stock-flip ${size} ${digits.length > 2 ? "bc-stock-flip-long" : ""}`.replace(/\s+/g, " ").trim();
+  return `<span class="${cls}" role="img" aria-label="${total}">${[...digits].map(d => `<b>${d}</b>`).join("")}</span>`;
+}
+
+// หลอดเต็ม = 12 ลูก, หลอดสุดท้าย = ลูกเศษ; สต็อกหมดแสดงหลอดเปล่า 1 หลอด
+function stockTubesSvg(total) {
+  const full = Math.floor(total / SHUTTLES_PER_TUBE);
+  const loose = total % SHUTTLES_PER_TUBE;
+  const all = Array(full).fill(SHUTTLES_PER_TUBE);
+  if (loose || !full) all.push(loose);
+  const hidden = Math.max(0, all.length - STOCK_MAX_TUBES);
+  const tubes = hidden ? [...all.slice(0, STOCK_MAX_TUBES - 1), all[all.length - 1]] : all;
+
+  // ลูกแบด 1 ลูกในหลอด (หัวคว่ำลง) วางที่ก้นหลอดแล้วซ้อนขึ้นทีละ 6.6
+  const shuttle = (y) => `<g transform="translate(13 ${y})">
+      <path d="M-3.5 0-9-13Q-6-16-4.5-13Q-1.5-17 0-13Q1.5-17 4.5-13Q6-16 9-13L3.5 0Z" fill="#eef0f8" stroke="#8b91b2" stroke-width=".5"/>
+      <path d="M-4.5-13-1.5 0M0-13V0M4.5-13 1.5 0" stroke="#9aa0c0" stroke-width=".6" fill="none"/>
+      <path d="M-4 0h8v1a4 4 0 0 1-8 0Z" fill="#e2b377"/>
+      <rect class="bc-stock-band" x="-4" y="-.8" width="8" height="1.8"/>
+    </g>`;
+  const tube = (count, i) => `<g data-tube="${count}" transform="translate(${i * 33 + (hidden ? 30 : 0)} 3)">
+      <rect x="1" width="24" height="96" rx="7" fill="#000" opacity=".35"/>
+      ${Array.from({ length: count }, (_, n) => shuttle(88 - n * 6.6)).join("")}
+      <rect x="3.5" y="5" width="4" height="86" rx="2" fill="#fff" opacity=".12"/>
+      <rect x="1" width="24" height="96" rx="7" fill="none" stroke="#fff" stroke-opacity=".22"/>
+      <rect x="0" y="-3" width="26" height="7" rx="3" fill="currentColor"/>
+      <rect x="0" y="93" width="26" height="6" rx="3" fill="currentColor"/>
+    </g>`;
+
+  const width = tubes.length * 33 + (hidden ? 30 : 0);
+  return `<svg class="bc-stock-tubes" viewBox="0 0 ${width} 106" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+      ${hidden ? `<text x="14" y="56" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">+${hidden}</text>` : ""}
+      ${tubes.map(tube).join("")}
+      <rect x="0" y="103" width="${width}" height="3" rx="1.5" fill="currentColor" opacity=".5"/>
+    </svg>`;
+}
+
 // การ์ดหน้า Home — info = null คือยังไม่เคยตั้งสต็อก, canEdit = เฉพาะ admin
 function stockCardHtml(info, canEdit) {
-  const btn = "h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 active:scale-95 transition-transform";
-  const buttons = !canEdit ? "" : `<div class="flex gap-1.5">
-      <button type="button" data-stock-act="update" class="${btn} px-2.5">Update</button>
-      ${info ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-7">⚙️</button>` : ""}
+  const btn = "h-[26px] rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 active:scale-95 transition-transform";
+  const buttons = !canEdit ? "" : `<div class="flex gap-1">
+      <button type="button" data-stock-act="update" class="${btn} px-2">Update</button>
+      ${info ? `<button type="button" data-stock-act="warn" aria-label="Low stock warning" class="${btn} w-[26px]">⚙️</button>` : ""}
     </div>`;
-  const chip = (n, unit, color) => `<span class="rounded-xl px-2.5 py-1 text-xl font-extrabold whitespace-nowrap ${color}">${n}<span class="text-[11px] font-semibold ml-1">${unit}</span></span>`;
-  const body = !info
-    ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">กด Update เพื่อใส่จำนวนลูกที่มีอยู่</p>`
-    : `<div class="flex items-center gap-2 mt-1">
-        <div class="flex-1 min-w-0 whitespace-nowrap">
-          <span class="text-4xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-600"}">${info.total}</span>
-          <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">shuttles</span>
+  const title = `<span class="bc-stock-title">${info?.low ? "Low stock" : "Shuttle Stock"}</span>`;
+  const box = "bc-stock bg-white dark:bg-slate-800 rounded-2xl shadow-sm border";
+
+  if (!info) {
+    return `<div class="${box} px-4 py-3">
+      <div class="flex items-center justify-between gap-2">${title}${buttons}</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">กด Update เพื่อใส่จำนวนลูกที่มีอยู่</p>
+    </div>`;
+  }
+  return `<div class="${box} ${info.low ? "bc-stock-low" : ""} pl-4 pr-3 py-2" ${info.low ? 'style="border-color:#fb7185 !important"' : ""}>
+      <span class="bc-stock-glow" aria-hidden="true"></span>
+      <div class="relative flex items-stretch gap-1.5">
+        <div class="shrink-0">
+          <div class="flex items-center gap-2 h-[26px]">${title}${buttons}</div>
+          <div class="mt-1">${stockDigitsHtml(info.total)}</div>
+          <div class="bc-stock-caption">shuttles · ${info.tubes} tube${info.tubes === 1 ? "" : "s"} + ${info.pcs} pcs</div>
         </div>
-        ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
-        ${chip(info.pcs, "pcs", "bg-orange-900/40 text-orange-300")}
-      </div>`;
-  return `<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm px-4 py-3 border" ${info?.low ? 'style="border-color:#fb7185 !important"' : ""}>
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-bold ${info?.low ? "text-rose-400" : "text-slate-500 dark:text-slate-400"}">${info?.low ? "⚠️ Low stock" : "🏸 Shuttle Stock"}</span>
-        ${buttons}
+        <div class="flex-1 min-w-0 relative">${stockTubesSvg(info.total)}</div>
       </div>
-      ${body}
     </div>`;
 }
 
 // แถวเดียวในหน้าจัดเกม (ดูอย่างเดียว)
 function stockRowHtml(info) {
-  const chip = (n, unit, color) => `<span class="rounded-lg px-2 py-0.5 text-base font-extrabold whitespace-nowrap ${color}">${n}<span class="text-[11px] font-semibold ml-1">${unit}</span></span>`;
-  return `<div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
-      <span class="text-xs font-bold ${info.low ? "text-rose-400" : "text-slate-600 dark:text-slate-400"}">${info.low ? "⚠️ Low stock" : "🏸 Stock"}</span>
-      <span class="flex items-center gap-1.5">
-        <span class="text-2xl font-black tabular-nums ${info.low ? "text-rose-400" : "text-emerald-600"}">${info.total}</span>
-        <svg data-icon="shuttle" viewBox="0 0 24 24" class="w-5 h-5 shrink-0 mr-1 ${info.low ? "text-rose-400" : "text-emerald-600"}" fill="currentColor" role="img" aria-label="shuttlecock">
-          <g transform="rotate(45 12 12)">
-            <path d="M8.4 13.8 3.4 5.6C4.4 3.4 6.8 3 8.6 4.6l1.9 9.2z"/>
-            <path d="M11.3 13.8 9.7 4.3c.8-2.2 3.8-2.2 4.6 0l-1.6 9.5z"/>
-            <path d="m13.5 13.8 1.9-9.2c1.8-1.6 4.2-1.2 5.2 1l-5 8.2z"/>
-            <rect x="8.2" y="14.6" width="7.6" height="1.5" rx=".75"/>
-            <path d="M8.2 16.9h7.6a3.8 3.8 0 0 1-7.6 0z"/>
-          </g>
-        </svg>
-        ${chip(info.tubes, "tubes", "bg-sky-900/40 text-sky-300")}
-        ${chip(info.pcs, "pcs", "bg-orange-900/40 text-orange-300")}
-      </span>
+  return `<div class="bc-stock bc-stock-row ${info.low ? "bc-stock-low" : ""} flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/50 rounded-xl border ${info.low ? "!border-rose-400" : "border-slate-100 dark:border-slate-700"}">
+      <span class="bc-stock-glow" aria-hidden="true"></span>
+      <span class="bc-stock-title relative">${info.low ? "Low stock" : "Stock"}</span>
+      <span class="relative ml-auto">${stockDigitsHtml(info.total, "bc-stock-flip-sm")}</span>
+      <span class="bc-stock-caption relative">shuttles</span>
+      <div class="flex-1 min-w-0 relative h-[46px]">${stockTubesSvg(info.total)}</div>
     </div>`;
 }
 

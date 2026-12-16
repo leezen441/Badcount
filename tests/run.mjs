@@ -491,8 +491,10 @@ if (hasStock) {
     vm.runInContext([
       extractLine(/^const SHUTTLES_PER_TUBE = .*$/m, "SHUTTLES_PER_TUBE"),
       extractLine(/^const STOCK_LOOKBACK_DAYS = .*$/m, "STOCK_LOOKBACK_DAYS"),
+      extractLine(/^const STOCK_MAX_TUBES = .*$/m, "STOCK_MAX_TUBES"),
       ...["parseShuttleCount", "sessionShuttlesUsed", "stockFromDate", "stockRemaining",
-          "rebaseStock", "stockInfo", "stockCardHtml", "stockRowHtml"].map(extractFunction),
+          "rebaseStock", "stockInfo", "stockDigitsHtml", "stockTubesSvg", "stockCardHtml", "stockRowHtml"]
+        .filter(n => new RegExp(`^function ${n}\\s*\\(`, "m").test(SRC)).map(extractFunction),
     ].join("\n\n"), ctx);
     return (code, vars = {}) => { Object.assign(ctx, clone(vars)); return clone(vm.runInContext(code, ctx)); };
   };
@@ -551,14 +553,38 @@ if (hasStock) {
     assert(!helper.includes("data-stock-act"), "helper must be view only");
   });
 
-  await test("สต็อก: แถวในหน้าจัดเกมมีไอคอนลูกแบดต่อท้ายตัวเลข", async () => {
+  const tubesIn = (html) => [...html.matchAll(/data-tube="(\d+)"/g)].map(m => Number(m[1])).join(",");
+  const drawn = (html) => (html.match(/class="bc-stock-band"/g) || []).length;
+
+  await test("สต็อก: การ์ด/แถวแสดงตัวเลขป้ายพลิก + หลอดตามจำนวนจริง", async () => {
     const run = stockCtx();
-    const row = run("stockRowHtml(stockInfo(18, 2))");
-    assert(/>18<\/span>\s*<svg data-icon="shuttle"/.test(row), "shuttle icon should follow the number");
-    const ok = run("stockRowHtml(stockInfo(40, 2))");
-    assert(/rotate\(45 12 12\)/.test(ok), "tilted shuttle (design D)");
-    assert(!/text-emerald-400/.test(ok + run("stockCardHtml(stockInfo(40, 2), true)")), "stock accent must use the theme colour (text-emerald-600)");
-    assert(/<svg data-icon="shuttle"[^>]*text-emerald-600/.test(ok), "icon follows the theme colour");
+    for (const fn of ["stockCardHtml(stockInfo(40, 2), true)", "stockRowHtml(stockInfo(40, 2))"]) {
+      const html = run(fn);
+      assert(/class="bc-stock-flip[^"]*"[^>]*aria-label="40"[^>]*><b>4<\/b><b>0<\/b>/.test(html), "flip digits: " + fn);
+      eq(tubesIn(html), "12,12,12,4", "3 full tubes + 4 loose: " + fn);
+      eq(drawn(html), 40, "one drawn shuttle per shuttle in stock: " + fn);
+    }
+    eq(tubesIn(run("stockRowHtml(stockInfo(24, 1))")), "12,12", "no empty tube when nothing is loose");
+    eq(tubesIn(run("stockRowHtml(stockInfo(0, 2))")), "0", "empty stock shows one empty tube");
+    assert(run("stockCardHtml(stockInfo(40, 2), true)").includes("3 tubes + 4 pcs"), "caption");
+    assert(run("stockCardHtml(stockInfo(18, 2), true)").includes("1 tube + 6 pcs"), "singular caption");
+  });
+
+  await test("สต็อก: หลอดเยอะมากแสดงแค่ 8 หลอด + บอกจำนวนที่เหลือ", async () => {
+    const run = stockCtx();
+    const html = run("stockCardHtml(stockInfo(200, 2), true)");
+    eq(tubesIn(html), "12,12,12,12,12,12,12,8", "7 full + the loose one");
+    assert(html.includes(">+9<"), "hidden tube count");
+    assert(/aria-label="200"/.test(html), "number stays exact");
+  });
+
+  await test("สต็อก: ใกล้หมดแล้วการ์ดและแถวเปลี่ยนเป็นสีเตือน", async () => {
+    const run = stockCtx();
+    for (const fn of ["stockCardHtml(stockInfo(18, 2), false)", "stockRowHtml(stockInfo(18, 2))"]) {
+      const low = run(fn);
+      assert(low.includes("bc-stock-low") && low.includes("Low stock"), "low: " + fn);
+    }
+    assert(!run("stockCardHtml(stockInfo(40, 2), false) + stockRowHtml(stockInfo(40, 2))").includes("bc-stock-low"), "normal");
   });
 
   await test("สต็อก: admin 2 เครื่องกด Update พร้อมกัน → ได้ครบทั้งสองยอด", async () => {

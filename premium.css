@@ -1203,4 +1203,29 @@ html.theme-christmas .bc-done-btn.is-pending {
   text-shadow: 0 1px 2px rgba(16, 4, 34, 0.6);
 }
 
-
+/* ===== Shuttle Stock: flip digits, tube rack, glow ===== */
+.bc-stock { position: relative; overflow: hidden; --stock-accent: var(--bc-primary); --stock-line: rgba(181, 247, 20, 0.45); --stock-digit: #f8fafc; }
+html.theme-christmas .bc-stock { --stock-accent: #b366ff; --stock-line: rgba(179, 102, 255, 0.45); --stock-digit: #f4ecff; }
+.bc-stock.bc-stock-low, html.theme-christmas .bc-stock.bc-stock-low { --stock-accent: #fb7185; --stock-line: rgba(251, 113, 133, 0.45); --stock-digit: #fb7185; }
+.bc-stock-glow { position: absolute; left: -48px; top: 8px; width: 248px; height: 128px; border-radius: 50%; pointer-events: none; opacity: 0.34; background: radial-gradient(closest-side, var(--stock-accent), transparent); }
+.bc-stock-row .bc-stock-glow { left: 40px; top: -4px; width: 190px; height: 70px; }
+.bc-stock-title { font-size: 13px; font-weight: 800; white-space: nowrap; color: #94a3b8; }
+html.theme-christmas .bc-stock-title { color: #b399d9; }
+.bc-stock.bc-stock-low .bc-stock-title, html.theme-christmas .bc-stock.bc-stock-low .bc-stock-title { color: #fb7185; }
+.bc-stock-caption { font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; margin-top: 4px; color: #e2e8f0; }
+.bc-stock-row .bc-stock-caption { margin-top: 0; color: #94a3b8; }
+html.theme-christmas .bc-stock-caption { color: #e5d4ff; }
+.bc-stock-flip { display: inline-flex; gap: 4px; --w: 56px; --h: 74px; }
+.bc-stock-flip.bc-stock-flip-long { --w: 40px; --h: 74px; }
+.bc-stock-flip.bc-stock-flip-sm { gap: 2px; --w: 30px; --h: 44px; }
+.bc-stock-flip.bc-stock-flip-sm.bc-stock-flip-long { --w: 24px; }
+.bc-stock-flip b { position: relative; display: flex; align-items: center; justify-content: center; width: var(--w); height: var(--h); border-radius: 10px; border: 1px solid var(--stock-line); background: linear-gradient(#2b2f39, #22252d 49.5%, #121419 50.5%, #262a33); color: var(--stock-digit); font-size: 58px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+html.theme-christmas .bc-stock-flip b { background: linear-gradient(#3b1d63, #2b1349 49.5%, #1b0b30 50.5%, #32175a); }
+.bc-stock-flip.bc-stock-flip-long b { font-size: 46px; }
+.bc-stock-flip.bc-stock-flip-sm b { font-size: 34px; border-radius: 6px; }
+.bc-stock-flip.bc-stock-flip-sm.bc-stock-flip-long b { font-size: 28px; }
+.bc-stock-flip b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; background: #0a0b0e; }
+.bc-stock-flip b::before { content: ""; position: absolute; z-index: 1; left: 0; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--stock-accent); box-shadow: calc(var(--w) - 7px) 0 0 var(--stock-accent); }
+.bc-stock-tubes { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--stock-accent); }
+.bc-stock-band { fill: var(--bc-primary); }
+.bc-stock-flip.bc-stock-flip-sm b::before, .bc-stock-flip.bc-stock-flip-long b::before { width: 3px; height: 3px; margin-top: -1.5px; box-shadow: calc(var(--w) - 5px) 0 0 var(--stock-accent); }
