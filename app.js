@@ -1920,7 +1920,7 @@ async function remindUnpaidViaLine() {
   }
 }
 
-// ---------- "Mark all paid" sub-row button — confirm แล้วเซ็ตทุกคน isPaid: true ----------
+// ---------- "Mark all paid" sub-row button — confirm แล้วทำเครื่องหมายจ่ายแล้วให้ทุกคน (พร้อมเก็บยอด) ----------
 $("btnMarkAllPaid").addEventListener("click", () => {
   if ($("btnMarkAllPaid").disabled) return;
   if (!currentSession) return;
@@ -1933,7 +1933,10 @@ $("btnMarkAllPaid").addEventListener("click", () => {
 
   // เฉพาะคนที่เห็นอยู่บนจอตอนกดยืนยัน (คนที่เพิ่ง join ระหว่างนั้นไม่ถูกติ๊กไปด้วย)
   const seen = new Set(members.map(m => m.id));
-  saveMembers(arr => arr.map(m => seen.has(m.id) ? { ...m, isPaid: true } : m));
+  // ยอดของแต่ละคน ณ ตอนที่เห็นบนจอ (เก็บเป็น paidCost) · คนที่จ่ายไปก่อนแล้วไม่ถูกเขียนทับ
+  const bills = {};
+  members.forEach(m => { if (!m.isPaid) bills[m.id] = billFor(m.id); });
+  saveMembers(arr => arr.map(m => (seen.has(m.id) && !m.isPaid) ? { ...m, ...paidFields(true, m.id, bills[m.id]) } : m));
   toast(`✓ ทำเครื่องหมายจ่ายแล้ว ${unpaidNames.length} คน`);
 });
 
@@ -2187,7 +2190,7 @@ function renderMembers() {
       else if (act === "toggle-paid") {
         // ตั้งค่าตามที่เห็นบนจอ (ไม่ใช่สลับ) — กดพร้อมกัน 2 เครื่องจะได้ไม่หักล้างกัน
         const paid = !target.isPaid;
-        patchOne(() => ({ isPaid: paid }));
+        patchOne(() => paidFields(paid, id));
       }
       else if (act === "del") {
         if (!confirm(`ลบ "${target.name}" ออกจากทีม?`)) return;
@@ -2347,6 +2350,211 @@ function renderSummary() {
   $("sumTotal").textContent = fmt(t.totalAll) + " ฿";
 }
 
+// ============================================================
+// AUDIT — ตรวจความผิดปกติของ "ก๊วนเดียว" (แสดงใน Audit Log + เตือนตอนกดปิด Court)
+// อ่านอย่างเดียว ไม่แก้ข้อมูลใดๆ · level "warn" = น่าจะผิด, "info" = ข้อมูลให้ดูเฉยๆ
+// close:true = เรื่องที่เด้งถามตอนกดปิด Court (เลือกเฉพาะที่มั่นใจว่าผิด กันเตือนพร่ำเพรื่อ)
+// "เกมยังไม่จบ" นับเฉพาะก๊วนที่ยังเปิดอยู่และเคยกด Done อย่างน้อย 1 เกม
+//   → ก๊วนเก่า/ก๊วนที่ไม่ได้ใช้ปุ่ม Done จะไม่โดนฟ้องมั่ว
+// ============================================================
+const AUDIT_MANY_SHUTTLES = 5;      // เกมเดียวใช้ลูกตั้งแต่กี่ลูกถึงน่าสงสัย (มักพิมพ์ผิด)
+const AUDIT_PAID_TOLERANCE = 0.5;   // ยอดต่างกี่บาทถึงถือว่า "เปลี่ยนหลังจ่าย"
+
+// ตั้งราคาเอง (ข้ามการคำนวณปกติ) — เงื่อนไขเดียวกับที่ calcTotals ใช้
+function hasManualFee(m) {
+  return m.manualFee !== undefined && m.manualFee !== null && m.manualFee !== "" && !isNaN(m.manualFee);
+}
+
+// s = ก๊วน, totals = calcTotals(s), plainPerMember = ยอดรายคนถ้าไม่มี manualFee (หรือ null), stock = เอกสารสต็อก (หรือ null)
+function auditSession(s, totals, plainPerMember = null, stock = null) {
+  const members = s?.members || [];
+  const matches = s?.matches || [];
+  const nameOf = (m) => m?.name || "?";
+  const memberName = {};
+  members.forEach((m) => { memberName[m.id] = nameOf(m); });
+  const playersOf = (m) => m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+  const usesDone = s?.status !== "closed" && matches.some((m) => m.finished);
+  const isLive = (m) => usesDone && !m.finished && playersOf(m).length > 0;
+
+  const issues = [];
+  const matchIssues = {};   // index เกม (0-based) → issues ที่แสดงเป็นป้ายในแถวนั้น
+  const add = (level, text, close, game) => {
+    const issue = { level, text, close, game: game || null };
+    issues.push(issue);
+    if (game) { if (!matchIssues[game - 1]) matchIssues[game - 1] = []; matchIssues[game - 1].push(issue); }
+  };
+
+  // ---- ต่อเกม ----
+  const playedWithShuttles = new Set();
+  const played = new Set();
+  const liveGames = {};   // playerId → เลขเกมที่ยังไม่จบที่คนนี้อยู่
+  const liveList = [];
+  matches.forEach((m, i) => {
+    const game = i + 1;
+    const pIds = playersOf(m);
+    if (pIds.length === 0) { add("warn", "ไม่มีผู้เล่น (เกมนี้ไม่ถูกคิดเงิน)", true, game); return; }
+    const count = parseShuttleCount(m.shuttleNumbers, s);
+    pIds.forEach((id) => { played.add(id); if (count > 0) playedWithShuttles.add(id); });
+    if (pIds.length !== 2 && pIds.length !== 4) add("warn", `ผู้เล่น ${pIds.length} คน (ปกติ 2 หรือ 4)`, true, game);
+    if (count === 0 && !isLive(m)) add("warn", "ไม่ได้ใส่ลูก (เกมนี้ไม่ถูกคิดค่าลูก)", true, game);
+    if (count >= AUDIT_MANY_SHUTTLES) add("warn", `ใช้ลูก ${count} ลูกในเกมเดียว (ตรวจว่าพิมพ์ผิดไหม)`, true, game);
+    if (isLive(m)) {
+      liveList.push(game);
+      new Set(pIds).forEach((id) => { if (!liveGames[id]) liveGames[id] = []; liveGames[id].push(game); });
+    }
+  });
+
+  // ---- เกมที่ยังไม่ได้กด Done ----
+  if (liveList.length) add("warn", `ยังมี ${liveList.length} เกมที่ไม่ได้กด Done (เกมที่ ${liveList.join(", ")})`, true);
+  Object.entries(liveGames).forEach(([id, list]) => {
+    if (list.length > 1) add("warn", `${memberName[id] || "?"} อยู่ในหลายเกมที่ยังไม่จบ (เกมที่ ${list.join(", ")}) — ถ้าตั้งใจจัดคิวล่วงหน้า ข้ามได้`, false);
+  });
+  members.forEach((m) => {
+    const list = m.isPaid ? liveGames[m.id] : null;
+    if (list && list.length) add("warn", `${nameOf(m)} ติ๊กจ่ายแล้ว แต่ยังอยู่ในเกมที่ ${list.join(", ")} ที่ยังไม่จบ`, true);
+  });
+
+  // ---- ติ๊กจ่ายไว้แล้ว แต่ยอดเปลี่ยนทีหลัง (ต้องมี paidCost ที่เก็บตอนติ๊ก — ก๊วนเก่าที่ไม่มีจะข้าม) ----
+  members.forEach((m, idx) => {
+    if (!m.isPaid || typeof m.paidCost !== "number" || !Number.isFinite(m.paidCost)) return;
+    const cost = totals?.perMember?.[idx];
+    if (typeof cost !== "number" || !Number.isFinite(cost)) return;
+    const diff = cost - m.paidCost;
+    if (Math.abs(diff) < AUDIT_PAID_TOLERANCE) return;
+    add("warn", `${nameOf(m)} จ่ายไป ${fmt(m.paidCost)} ฿ แต่ยอดตอนนี้ ${fmt(cost)} ฿ → ${diff > 0 ? "ต้องเก็บเพิ่ม" : "จ่ายเกิน"} ${fmt(Math.abs(diff))} ฿`, true);
+  });
+
+  // ---- ข้อมูลให้ดูเฉยๆ (ไม่เด้งตอนปิด Court) ----
+  members.forEach((m, idx) => {
+    if (!hasManualFee(m)) return;
+    const plain = plainPerMember?.[idx];
+    add("info", `${nameOf(m)} ตั้งราคาเอง ${fmt(m.manualFee)} ฿` + (typeof plain === "number" ? ` (ถ้าคำนวณปกติ = ${fmt(plain)} ฿)` : "") + " — แก้เกมแล้วยอดคนนี้ไม่ขยับ", false);
+  });
+
+  if (!s?.simpleShuttleCount) {
+    const used = new Set();
+    matches.forEach((m) => listShuttleNumbers(m.shuttleNumbers || "", s).forEach((n) => used.add(n)));
+    if (used.size >= 2) {
+      const nums = [...used];
+      const lo = Math.min(...nums), hi = Math.max(...nums);
+      const missing = [];
+      for (let n = lo + 1; n < hi && missing.length < 60; n++) if (!used.has(n)) missing.push(n);
+      if (missing.length) add("info", `ข้ามเบอร์ลูก ${formatShuttleNumbers(missing)} (ลูกหายจากบันทึก หรือเกมที่ใช้เบอร์นี้ถูกลบไป?)`, false);
+    }
+  }
+
+  if (matches.some((m) => playersOf(m).length > 0)) {
+    const idle = members.filter((m) => !played.has(m.id)).map(nameOf);
+    if (idle.length) add("info", `ไม่ได้ลงเล่นสักเกม (แต่ยังถูกคิดค่าสนามตามปกติ): ${idle.join(", ")}`, false);
+  }
+
+  const matchMap = totals?.matchShuttlesMap || {};
+  const noShuttleFee = members.filter((m) => {
+    if (hasManualFee(m) || !playedWithShuttles.has(m.id)) return false;
+    const individual = (m.shuttlesUsed || 0) + (matchMap[m.id] || 0);
+    const payable = m.excludeAllShuttles ? 0 : (m.shuttlesExcluded > 0 ? Math.max(0, individual - m.shuttlesExcluded) : individual);
+    return payable === 0;
+  }).map(nameOf);
+  if (noShuttleFee.length) add("info", `${noShuttleFee.join(", ")} เล่นแต่ไม่ต้องจ่ายค่าลูกเลย (ถูกยกเว้น)`, false);
+
+  // ---- สรุป (ตัวเลขชุดเดียวกับที่ใช้คิดเงิน/หักสต็อก) ----
+  const matchShuttles = matches.reduce((sum, m) => sum + (playersOf(m).length ? parseShuttleCount(m.shuttleNumbers, s) : 0), 0);
+  const manualShuttles = members.reduce((sum, m) => sum + (m.shuttlesUsed || 0), 0);
+  const stockOld = !!stock && (s?.date || "") < stock.fromDate;
+  const stockUsed = !stock ? null : (stockOld ? 0 : Math.max(0, sessionShuttlesUsed(s) - (stock.baseline?.[s?.id] || 0)));
+  const summary = {
+    games: matches.filter((m) => playersOf(m).length > 0).length,
+    matchShuttles,
+    manualShuttles,
+    totalShuttles: totals?.totalShuttles ?? matchShuttles + manualShuttles,
+    shuttleCost: totals?.totalShuttleCost ?? 0,
+    unfinished: liveList.length,
+    stockUsed,
+    stockOld,
+    stockFrom: stock?.fromDate ?? null,
+  };
+  return { issues, matchIssues, summary };
+}
+
+function runAudit(s) {
+  const totals = calcTotals(s);
+  const members = s?.members || [];
+  // "ถ้าไม่ตั้งราคาเอง จะเป็นเท่าไหร่" — คำนวณบนสำเนา (ไม่แตะข้อมูลจริง; cache ของ calcTotals อิงข้อมูลจึงไม่เพี้ยน)
+  const plain = members.some(hasManualFee)
+    ? calcTotals({ ...s, members: members.map((m) => ({ ...m, manualFee: undefined })) }).perMember
+    : null;
+  return auditSession(s, totals, plain, shuttleStock);
+}
+
+// ข้อความถามตอนกดปิด Court (null = ไม่มีเรื่องน่าสงสัย ปิดได้เลย) — เฉพาะเรื่องที่มั่นใจว่าผิด (close:true)
+function closeCourtWarning(s) {
+  const list = runAudit(s).issues.filter((i) => i.level === "warn" && i.close);
+  if (list.length === 0) return null;
+  const MAX = 8;
+  const lines = list.slice(0, MAX).map((i) => `• ${i.game ? `เกมที่ ${i.game}: ` : ""}${i.text}`);
+  const more = list.length > MAX ? `\n…และอีก ${list.length - MAX} เรื่อง (ดูใน 🔍 Audit Log)` : "";
+  return `ตรวจพบ ${list.length} เรื่องที่ควรเช็กก่อนปิด Court:\n\n${lines.join("\n")}${more}\n\nปิด Court ต่อไหม?\n(กด ยกเลิก เพื่อกลับไปแก้ก่อน · ดูละเอียดที่ 🔍 Audit Log)`;
+}
+
+// ยอดที่ต้องจ่ายของสมาชิกคนนี้ "ตอนนี้" ปัดเป็นสตางค์ (null = หาไม่เจอ/คำนวณไม่ได้)
+// เป็นแค่ข้อมูลประกอบ → พังเมื่อไหร่ต้องไม่ทำให้การบันทึกการจ่ายเงินล้ม จึงกลืน error แล้วคืน null
+function billFor(memberId) {
+  try {
+    const idx = (currentSession?.members || []).findIndex((m) => m.id === memberId);
+    if (idx < 0) return null;
+    const cost = calcTotals().perMember[idx];
+    return Number.isFinite(cost) ? Math.round(cost * 100) / 100 : null;
+  } catch (e) {
+    console.warn("[billFor] cannot compute", e);
+    return null;
+  }
+}
+
+// ฟิลด์ที่ต้องเขียนตอนติ๊ก/เลิกติ๊กจ่าย — ติ๊กแล้วเก็บยอด ณ ตอนนั้น (paidCost) ให้ Audit Log เทียบว่ายอดเปลี่ยนหลังจ่ายไหม
+// ใช้ null แทน undefined เสมอ (Firestore ไม่รับ undefined) · ทุกทางที่ตั้งสถานะจ่ายต้องผ่านฟังก์ชันนี้
+function paidFields(paid, memberId, bill) {
+  if (!paid) return { isPaid: false, paidCost: null };
+  const cost = bill === undefined ? billFor(memberId) : bill;
+  return { isPaid: true, paidCost: Number.isFinite(cost) ? Math.round(cost * 100) / 100 : null };
+}
+
+function auditNoteHtml(i) {
+  const warn = i.level === "warn";
+  const cls = warn
+    ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/25 dark:text-amber-200 dark:border-amber-700/40"
+    : "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:border-slate-700/40";
+  return `<div class="flex gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-relaxed ${cls}"><span class="shrink-0">${warn ? "⚠️" : "ℹ️"}</span><span>${escapeHtml(i.text)}</span></div>`;
+}
+
+function renderAuditFindings(audit) {
+  const box = $("auditLogFindings");
+  const sum = $("auditLogSummary");
+  if (box) box.innerHTML = "";
+  if (sum) sum.innerHTML = "";
+  if (!audit) return;
+  const warnCount = audit.issues.filter((i) => i.level === "warn").length;
+  const sessionLevel = audit.issues.filter((i) => !i.game).sort((a, b) => (a.level === "warn" ? 0 : 1) - (b.level === "warn" ? 0 : 1));
+  const sm = audit.summary;
+  if (box) {
+    const head = warnCount > 0
+      ? `<div class="text-xs font-bold text-amber-600 dark:text-amber-300">⚠️ พบ ${warnCount} เรื่องที่ควรเช็ก (เรื่องของแต่ละเกมดูป้ายในตาราง)</div>`
+      : (sm.games > 0 ? `<div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">✅ ตรวจแล้ว ไม่พบเรื่องผิดปกติ</div>` : "");
+    box.innerHTML = head + sessionLevel.map(auditNoteHtml).join("");
+  }
+  if (sum && (sm.games > 0 || sm.manualShuttles > 0)) {
+    const stockLine = sm.stockUsed === null ? ""
+      : (sm.stockOld
+        ? `<div>📦 สต็อก: ก๊วนนี้เก่ากว่าช่วงที่นับสต็อก (ก่อน ${escapeHtml(sm.stockFrom || "")}) — ไม่ถูกหัก</div>`
+        : `<div>📦 สต็อก: หักจากก๊วนนี้ ${sm.stockUsed} ลูก${sm.stockUsed < sm.totalShuttles ? ` (อีก ${sm.totalShuttles - sm.stockUsed} ลูกนับไว้แล้วตอนกด Update สต็อกครั้งล่าสุด)` : ""}</div>`);
+    sum.innerHTML = `<div class="mt-3 rounded-xl border border-slate-200 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-900/40 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+      <div class="font-bold text-slate-700 dark:text-slate-100">📊 สรุป</div>
+      <div>🎮 ${sm.games} เกม · ลูกในเกม ${sm.matchShuttles} ลูก${sm.manualShuttles ? ` · ลูกเบิกรายคน ${sm.manualShuttles} ลูก` : ""}</div>
+      <div>🏸 รวมที่ใช้คิดเงิน ${sm.totalShuttles} ลูก (ค่าลูกรวม ${fmt(sm.shuttleCost)} ฿)</div>
+      ${stockLine}
+    </div>`;
+  }
+}
+
 function renderAuditLog() {
   const s = currentSession;
   const tbody = $("auditLogTableBody");
@@ -2356,6 +2564,11 @@ function renderAuditLog() {
   if (headerEl) {
     headerEl.textContent = s.simpleShuttleCount ? "🏸 จำนวนลูก" : "🏷️ เบอร์ลูก";
   }
+
+  // ผลตรวจ — ถ้าตัวตรวจพังให้แสดงตารางเดิมต่อไป ห้ามทำให้หน้าต่างว่าง
+  let audit = null;
+  try { audit = runAudit(s); } catch (e) { console.warn("[Audit] check failed", e); }
+  try { renderAuditFindings(audit); } catch (e) { console.warn("[Audit] render failed", e); }
 
   const matches = s.matches || [];
   if (matches.length === 0) {
@@ -2391,13 +2604,21 @@ function renderAuditLog() {
       }
     }
 
+    // 4. ป้ายเตือนของเกมนี้ (จากตัวตรวจ)
+    // ป้ายเตือนอยู่แถวเต็มความกว้างใต้เกมนั้น (ใส่ในคอลัมน์ผู้เล่นที่แคบแล้วแถวสูงอ่านยาก)
+    const flags = audit?.matchIssues?.[idx] || [];
+    const flagBg = flags.length ? "bg-amber-50/70 dark:bg-amber-900/10" : "";
+    const flagRow = flags.length
+      ? `<tr class="border-b border-slate-100 dark:border-slate-800/40 ${flagBg}"><td></td><td colspan="3" class="pb-2.5 pr-1"><div class="flex flex-wrap gap-1">${flags.map(i => `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 text-[10px] font-bold leading-snug">⚠️ ${escapeHtml(i.text)}</span>`).join("")}</div></td></tr>`
+      : "";
+
     return `
-      <tr class="border-b border-slate-100 dark:border-slate-800/40 text-xs text-slate-700 dark:text-slate-300">
+      <tr class="${flags.length ? "" : "border-b border-slate-100 dark:border-slate-800/40"} text-xs text-slate-700 dark:text-slate-300 ${flagBg}">
         <td class="py-2.5 pr-2 font-bold text-center text-slate-500">${idx + 1}</td>
         <td class="py-2.5 px-2 text-center font-black text-slate-900 dark:text-slate-100">${shuttlesVal}</td>
         <td class="py-2.5 px-2 font-medium leading-relaxed">${playerNames}</td>
         <td class="py-2.5 pl-2 font-semibold leading-relaxed">${responsibleStr}</td>
-      </tr>
+      </tr>${flagRow}
     `;
   }).join("");
 }
@@ -3313,6 +3534,12 @@ $("qrModal").addEventListener("click", e => { if (e.target.id === "qrModal") $("
 // Close/reopen
 $("btnCloseSession").addEventListener("click", () => {
   const newStatus = currentSession.status === "closed" ? "open" : "closed";
+  if (newStatus === "closed") {
+    // ตรวจก่อนปิด — เจอเรื่องที่น่าจะผิดให้ถามก่อน · ตัวตรวจพังเมื่อไหร่ก็ปิดได้ตามปกติ (ห้ามขวางการปิด)
+    let warning = null;
+    try { warning = closeCourtWarning(currentSession); } catch (e) { console.warn("[Audit] close check failed", e); }
+    if (warning && !confirm(warning)) return;
+  }
   saveSession({ status: newStatus });
   toast(newStatus === "closed" ? "ปิด Court แล้ว ✓" : "เปิด Court อีกครั้ง ✓");
 });
@@ -4745,7 +4972,7 @@ $("paymentSlipInput")?.addEventListener("change", async (e) => {
       m.id === targetId
         ? {
             ...m,
-            isPaid: true,
+            ...paidFields(true, targetId),
             hasReceipt: true,             // flag → admin เปิดดูสลิปจาก subcollection
             slipQR: qrData || null,
             slipQRAmount: qrAmount !== null ? qrAmount : null
@@ -4975,7 +5202,7 @@ async function saveCameraScanResult(member, qrData, qrAmount) {
   try {
     await txUpdateList(doc(db, "sessions", currentSessionId), "members", arr => arr.map(m =>
       m.id === member.id
-        ? { ...m, isPaid: true, slipQR: qrData, slipQRAmount: qrAmount !== null ? qrAmount : null }
+        ? { ...m, ...paidFields(true, member.id), slipQR: qrData, slipQRAmount: qrAmount !== null ? qrAmount : null }
         : m
     ));
     const dupOwner = qrData ? findDuplicateSlipOwner(qrData, member.id) : null;

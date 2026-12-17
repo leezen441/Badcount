@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.28.4">
+  <link rel="stylesheet" href="./premium.css?v=3.29.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -1593,6 +1593,7 @@
 
       <!-- Audit Table Container -->
       <div class="overflow-y-auto flex-1 pr-1">
+        <div id="auditLogFindings" class="mb-3 space-y-1.5"></div>
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="border-b border-slate-200 dark:border-slate-700/50 text-slate-400 uppercase font-semibold">
@@ -1606,6 +1607,7 @@
             <!-- Rendered dynamically in JS -->
           </tbody>
         </table>
+        <div id="auditLogSummary"></div>
       </div>
 
       <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 shrink-0">
@@ -1789,6 +1791,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.28.4"></script>
+  <script type="module" src="./app.js?v=3.29.0"></script>
 </body>
 </html>

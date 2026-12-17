@@ -670,6 +670,312 @@ if (hasStock && !process.argv[2]) {
 
 
 // ---------------------------------------------------------------------------
+// Audit Log checks (ตรวจความผิดปกติของก๊วน) + ยอดตอนติ๊กจ่าย + เตือนตอนปิด Court
+// ---------------------------------------------------------------------------
+const hasAudit = !process.argv[2] || /^function auditSession\s*\(/m.test(SRC);
+if (hasAudit) {
+  const auditCtx = (extra = {}) => {
+    const ctx = { console, JSON, Math, Array, Object, String, Number, Set, Map, Date, isNaN, parseInt, parseFloat,
+      currentSession: null, shuttleStock: null, ...extra };
+    vm.createContext(ctx);
+    vm.runInContext([
+      extractLine(/^const fmt = .*$/m, "fmt"),
+      extractLine(/^const AUDIT_MANY_SHUTTLES = .*$/m, "AUDIT_MANY_SHUTTLES"),
+      extractLine(/^const AUDIT_PAID_TOLERANCE = .*$/m, "AUDIT_PAID_TOLERANCE"),
+      extractLine(/^let __calcTotalsCache = .*$/m, "__calcTotalsCache"),
+      ...["listShuttleNumbers", "parseShuttleCount", "formatShuttleNumbers", "sessionShuttlesUsed", "stockRemaining",
+          "__makeTotalsKey", "calcTotals", "hasManualFee", "auditSession", "runAudit", "closeCourtWarning",
+          "billFor", "paidFields"].map(extractFunction),
+    ].join("\n\n"), ctx);
+    return (code, vars = {}) => { Object.assign(ctx, vars); return clone(vm.runInContext(code, ctx)); };
+  };
+  const aMembers = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, isPaid: false, shuttlesUsed: 0 }));
+  const aGame = (id, players, nums, extra = {}) => ({ id, players, shuttleNumbers: nums, exemptPlayers: [], ...extra });
+  const ALL4 = ["p1", "p2", "p3", "p4"];
+  const aTeam = (over = {}) => ({ id: "T", date: "2026-12-20", status: "open", courtFee: 100, courtFeeType: "perPerson",
+    shuttlePrice: 10, members: aMembers(4), matches: [], ...over });
+  const audit = (s, stock = null) => auditCtx()("runAudit(s)", { s, shuttleStock: stock });
+  const warns = (a) => a.issues.filter((i) => i.level === "warn");
+  const hasText = (list, re) => list.some((i) => re.test(i.text));
+
+  await test("Audit: ก๊วนปกติ (ทุกเกมมีลูก 2-4 คน กด Done แล้ว) → ไม่มีเรื่องเตือน", async () => {
+    const a = audit(aTeam({ matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, "2", { finished: true })] }));
+    eq(warns(a).length, 0, "warnings");
+    eq(Object.keys(a.matchIssues).length, 0, "per-game chips");
+    eq(a.issues.length, 0, "no notes either");
+  });
+
+  await test("Audit: เกมมีผู้เล่นแต่ไม่ได้ใส่ลูก → เตือน (ทั้งโหมดเบอร์ลูกและโหมดนับจำนวน)", async () => {
+    const a = audit(aTeam({ matches: [aGame("a", ALL4, "1"), aGame("b", ALL4, "")] }));
+    const w = warns(a).filter((i) => /ไม่ได้ใส่ลูก/.test(i.text));
+    eq(w.length, 1, "one game without shuttles");
+    eq(w[0].game, 2, "game number is 1-based");
+    eq(w[0].close, true, "worth stopping the close");
+    eq(a.matchIssues[1].length, 1, "chip on that game");
+    assert(!a.matchIssues[0], "game 1 is fine");
+    const simple = audit(aTeam({ simpleShuttleCount: true, matches: [aGame("a", ALL4, "0")] }));
+    assert(hasText(warns(simple), /ไม่ได้ใส่ลูก/), "count mode: 0 shuttles");
+  });
+
+  await test("Audit: เกมที่กำลังเล่นอยู่ (ยังไม่ Done) ยังไม่ใส่ลูกได้ ไม่ฟ้องว่าลืมใส่", async () => {
+    const live = aTeam({ matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, "")] });
+    assert(!hasText(audit(live).issues, /ไม่ได้ใส่ลูก/), "in-progress game");
+    const legacy = aTeam({ matches: [aGame("a", ALL4, "1"), aGame("b", ALL4, "")] });
+    assert(hasText(audit(legacy).issues, /ไม่ได้ใส่ลูก/), "nobody ever pressed Done → can't tell, so check");
+    const closed = aTeam({ status: "closed", matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, "")] });
+    assert(hasText(audit(closed).issues, /ไม่ได้ใส่ลูก/), "closed team → every game should have shuttles");
+  });
+
+  await test("Audit: เกมเดียวใช้ลูก 5 ลูกขึ้นไป → เตือน (4 ลูกยังปกติ)", async () => {
+    const a = audit(aTeam({ matches: [aGame("a", ALL4, "1-4"), aGame("b", ALL4, "5-9")] }));
+    const w = warns(a).filter((i) => /ลูก/.test(i.text) && i.game);
+    eq(w.length, 1, "only the 5-shuttle game");
+    eq(w[0].game, 2, "which game");
+    assert(/5 ลูก/.test(w[0].text), "says how many");
+  });
+
+  await test("Audit: ผู้เล่นไม่ใช่ 2 หรือ 4 คน → เตือน (0 คน = ไม่ถูกคิดเงิน)", async () => {
+    const a = audit(aTeam({ matches: [aGame("a", ["p1", "p2"], "1"), aGame("b", ALL4, "2"),
+      aGame("c", ["p1", "p2", "p3"], "3"), aGame("d", [], "4")] }));
+    const w = warns(a).filter((i) => i.game);
+    eq(w.map((i) => i.game).join(), "3,4", "only 3 players and 0 players");
+    assert(/3 คน/.test(w[0].text), "3 players text");
+    assert(/ไม่มีผู้เล่น/.test(w[1].text), "no players text");
+  });
+
+  await test("Audit: คนเดียวอยู่หลายเกมที่ยังไม่จบ → แจ้ง (ไม่นับตอนปิด Court เพราะอาจจัดคิวล่วงหน้า)", async () => {
+    const base = { finished: true };
+    const a = audit(aTeam({ matches: [aGame("a", ALL4, "1", base), aGame("b", ALL4, "2"), aGame("c", ["p1", "p5", "p6", "p7"], "3")],
+      members: aMembers(7) }));
+    const w = a.issues.filter((i) => /หลายเกม/.test(i.text));
+    eq(w.length, 1, "only p1 is in two live games");
+    assert(/P1/.test(w[0].text) && /2/.test(w[0].text) && /3/.test(w[0].text), "names the player and games");
+    eq(w[0].close, false, "not a reason to stop closing");
+    const none = audit(aTeam({ matches: [aGame("a", ALL4, "1"), aGame("b", ALL4, "2")] }));
+    assert(!hasText(none.issues, /หลายเกม/), "no Done pressed at all → old data, skip");
+    const closed = audit(aTeam({ status: "closed", matches: [aGame("a", ALL4, "1", base), aGame("b", ALL4, "2"), aGame("c", ALL4, "3")] }));
+    assert(!hasText(closed.issues, /หลายเกม/), "closed team");
+    const done = audit(aTeam({ matches: [aGame("a", ALL4, "1", base), aGame("b", ALL4, "2", base)] }));
+    assert(!hasText(done.issues, /หลายเกม/), "finished games never overlap");
+  });
+
+  await test("Audit: ติ๊กจ่ายแล้วแต่ยังอยู่ในเกมที่ยังไม่จบ → เตือนตอนปิด Court", async () => {
+    const members = aMembers(4); members[0].isPaid = true;
+    const a = audit(aTeam({ members, matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, "2")] }));
+    const w = warns(a).filter((i) => /จ่ายแล้ว/.test(i.text) && /ยังไม่จบ/.test(i.text));
+    eq(w.length, 1, "one paid player in a live game");
+    assert(/P1/.test(w[0].text) && /2/.test(w[0].text), "who and which game");
+    eq(w[0].close, true, "stops the close");
+  });
+
+  await test("Audit: ปิด Court ทั้งที่ยังมีเกมไม่ได้กด Done → นับเกมค้าง (เฉพาะทีมที่ใช้ Done และยังเปิดอยู่)", async () => {
+    const live = aTeam({ matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, "2"), aGame("c", ALL4, "3")] });
+    const w = warns(audit(live)).filter((i) => /ไม่ได้กด Done/.test(i.text));
+    eq(w.length, 1, "one summary line");
+    assert(/2 เกม/.test(w[0].text) && /2, 3/.test(w[0].text), "count and which games");
+    eq(w[0].close, true, "stops the close");
+    assert(!hasText(audit(aTeam({ matches: [aGame("a", ALL4, "1"), aGame("b", ALL4, "2")] })).issues, /ไม่ได้กด Done/), "Done never used → skip");
+    assert(!hasText(audit({ ...live, status: "closed" }).issues, /ไม่ได้กด Done/), "closed team");
+  });
+
+  await test("Audit: ติ๊กจ่ายไว้แล้วยอดเปลี่ยนทีหลัง → บอกว่าต้องเก็บเพิ่ม/จ่ายเกินเท่าไหร่ (ต่ำกว่า 0.5 บาทไม่ฟ้อง)", async () => {
+    const mk = (paid, cost, isPaid = true) => { const m = aMembers(4); m[0].isPaid = isPaid; if (cost !== undefined) m[0].paidCost = paid; return aTeam({ members: m, matches: [aGame("a", ALL4, "1-3", { finished: true })] }); };
+    // everyone's bill = 100 + 3 shuttles × 10 = 130
+    const more = warns(audit(mk(100, 1))).filter((i) => /P1/.test(i.text) && /จ่ายไป/.test(i.text));
+    eq(more.length, 1, "paid 100 but owes 130");
+    assert(/100\.00/.test(more[0].text) && /130\.00/.test(more[0].text) && /เก็บเพิ่ม 30\.00/.test(more[0].text), more[0].text);
+    eq(more[0].close, true, "stops the close");
+    assert(/จ่ายเกิน 30\.00/.test(warns(audit(mk(160, 1)))[0].text), "overpaid");
+    eq(warns(audit(mk(130.3, 1))).length, 0, "30 satang is noise");
+    eq(warns(audit(mk(100, 1, false))).length, 0, "not paid → nothing to compare");
+    eq(warns(audit(mk(undefined, undefined))).length, 0, "paid before we recorded amounts → skip");
+  });
+
+  await test("Audit: คนที่ตั้งราคาเอง (manualFee) → แจ้งทั้งราคาที่ตั้งและราคาถ้าคำนวณปกติ และไม่ทำให้ยอดของก๊วนเพี้ยน", async () => {
+    const m = aMembers(4); m[0].manualFee = 50;
+    const s = aTeam({ members: m, matches: [aGame("a", ALL4, "1-3", { finished: true })] });
+    const run = auditCtx();
+    const a = run("runAudit(s)", { s });
+    const n = a.issues.filter((i) => /ตั้งราคาเอง/.test(i.text));
+    eq(n.length, 1, "one manual price");
+    assert(/P1/.test(n[0].text) && /50\.00/.test(n[0].text) && /130\.00/.test(n[0].text), n[0].text);
+    eq(n[0].level, "info", "just a note");
+    eq(n[0].close, false, "never stops the close");
+    eq(run("calcTotals(s).perMember[0]", { s }), 50, "totals cache not poisoned by the audit's what-if");
+    eq(run("calcTotals(s).perMember[1]", { s }), 130, "others unchanged");
+  });
+
+  await test("Audit: เบอร์ลูกข้าม (เช่น 1,2,4) → แจ้งเบอร์ที่หาย (โหมดเบอร์ลูกเท่านั้น, เริ่มที่เบอร์อื่นไม่ฟ้อง)", async () => {
+    const gaps = audit(aTeam({ matches: [aGame("a", ALL4, "1-2"), aGame("b", ALL4, "4"), aGame("c", ALL4, "7-8")] }));
+    const g = gaps.issues.filter((i) => /ข้ามเบอร์/.test(i.text));
+    eq(g.length, 1, "one note");
+    assert(/3, 5-6/.test(g[0].text), g[0].text);
+    eq(g[0].level, "info", "just a note");
+    assert(!hasText(audit(aTeam({ matches: [aGame("a", ALL4, "1-2"), aGame("b", ALL4, "3-4")] })).issues, /ข้ามเบอร์/), "contiguous");
+    assert(!hasText(audit(aTeam({ matches: [aGame("a", ALL4, "3-4"), aGame("b", ALL4, "5")] })).issues, /ข้ามเบอร์/), "starting at 3 is fine");
+    assert(!hasText(audit(aTeam({ simpleShuttleCount: true, matches: [aGame("a", ALL4, "2"), aGame("b", ALL4, "9")] })).issues, /ข้ามเบอร์/), "count mode has no numbers");
+  });
+
+  await test("Audit: สมาชิกที่ไม่ได้ลงเล่นสักเกม → แจ้งชื่อ (ยังโดนค่าสนาม) แต่ไม่แจ้งถ้ายังไม่มีเกม", async () => {
+    const a = audit(aTeam({ members: aMembers(6), matches: [aGame("a", ALL4, "1", { finished: true })] }));
+    const n = a.issues.filter((i) => /ไม่ได้ลงเล่น/.test(i.text));
+    eq(n.length, 1, "one note");
+    assert(/P5/.test(n[0].text) && /P6/.test(n[0].text) && !/P1/.test(n[0].text), n[0].text);
+    eq(n[0].close, false, "never stops the close");
+    assert(!hasText(audit(aTeam({ members: aMembers(6) })).issues, /ไม่ได้ลงเล่น/), "no games yet");
+  });
+
+  await test("Audit: คนเล่นแต่ไม่เสียค่าลูกเลย (ยกเว้นทุกเกม/ยกเว้นทั้งหมด) → แจ้ง", async () => {
+    const a = audit(aTeam({ matches: [aGame("a", ALL4, "1-2", { exemptPlayers: ["p1"], finished: true }), aGame("b", ALL4, "3", { exemptPlayers: ["p1"], finished: true })] }));
+    const n = a.issues.filter((i) => /ไม่ต้องจ่ายค่าลูก/.test(i.text));
+    eq(n.length, 1, "one note");
+    assert(/P1/.test(n[0].text) && !/P2/.test(n[0].text), n[0].text);
+    const m = aMembers(4); m[1].excludeAllShuttles = true;
+    const b = audit(aTeam({ members: m, matches: [aGame("a", ALL4, "1", { finished: true })] }));
+    assert(/P2/.test(b.issues.find((i) => /ไม่ต้องจ่ายค่าลูก/.test(i.text))?.text || ""), "excludeAllShuttles");
+    assert(!hasText(audit(aTeam({ matches: [aGame("a", ALL4, "1", { finished: true })] })).issues, /ไม่ต้องจ่ายค่าลูก/), "everyone pays → no note");
+  });
+
+  await test("Audit: สรุปท้ายตาราง — จำนวนเกม/ลูก ตรงกับที่ใช้คิดเงิน และสต็อกหักตรงกับสูตรสต็อกจริง", async () => {
+    const m = aMembers(4); m[3].shuttlesUsed = 2;
+    const s = aTeam({ members: m, matches: [aGame("a", ALL4, "1-3", { finished: true }), aGame("b", ALL4, "4", { finished: true }), aGame("x", [], "9")] });
+    const run = auditCtx();
+    const a = run("runAudit(s)", { s, shuttleStock: null });
+    eq(a.summary.games, 2, "games with players");
+    eq(a.summary.matchShuttles, 4, "shuttles in games");
+    eq(a.summary.manualShuttles, 2, "personal shuttles");
+    eq(a.summary.totalShuttles, run("calcTotals(s).totalShuttles", { s }), "same total the bill uses");
+    eq(a.summary.totalShuttles, 6, "4 + 2");
+    eq(a.summary.shuttleCost, run("calcTotals(s).totalShuttleCost", { s }), "same shuttle money the bill uses");
+    eq(a.summary.stockUsed, null, "no stock set up");
+    const stock = { count: 100, fromDate: "2026-12-13", baseline: { T: 2 }, warnTubes: 2 };
+    const b = run("runAudit(s)", { s, shuttleStock: stock });
+    eq(b.summary.stockUsed, 4, "6 used − 2 already counted when stock was last updated");
+    eq(b.summary.stockUsed, 100 - run("stockRemaining(stock, [s])", { stock, s }), "same as the real stock formula");
+    const old = run("runAudit(s)", { s: { ...s, date: "2026-12-01" }, shuttleStock: stock });
+    eq(old.summary.stockUsed, 0, "team older than the stock window never counts");
+    eq(old.summary.stockUsed, 100 - run("stockRemaining(stock, [s])", { stock, s: { ...s, date: "2026-12-01" } }), "same as the real formula (old team)");
+  });
+
+  await test("Audit: ไม่แก้ข้อมูลที่ตรวจ และไม่พังกับข้อมูลเก่า/ขาด (a1-b2, ไม่มี members/matches)", async () => {
+    const s = aTeam({ members: aMembers(4).map((m, i) => i === 0 ? { ...m, manualFee: 40, isPaid: true, paidCost: 10 } : m),
+      matches: [aGame("a", ALL4, "1-3", { finished: true }), aGame("b", ALL4, "")] });
+    const before = JSON.stringify(s);
+    audit(s);
+    eq(JSON.stringify(s), before, "input untouched");
+    const legacy = { id: "L", date: "2026-01-01", members: aMembers(4), matches: [{ id: "o", a1: "p1", a2: "p2", b1: "p3", b2: "p4", shuttleNumbers: "1" }] };
+    eq(warns(audit(legacy)).length, 0, "old a1..b2 games");
+    for (const odd of [{}, { members: null, matches: null }, { members: [], matches: [] }]) audit(odd);
+  });
+
+  await test("เตือนตอนปิด Court: ไม่มีเรื่อง = ปิดเงียบๆ, มีเรื่อง = ข้อความรวมเรื่องที่ควรเช็ก (ไม่ใส่ข้อมูลเฉยๆ)", async () => {
+    const run = auditCtx();
+    const clean = aTeam({ matches: [aGame("a", ALL4, "1", { finished: true })] });
+    eq(run("closeCourtWarning(s)", { s: clean }), null, "clean team closes silently");
+    const m = aMembers(4); m[0].manualFee = 50;
+    eq(run("closeCourtWarning(s)", { s: { ...clean, members: m } }), null, "notes alone never interrupt");
+    const bad = aTeam({ matches: [aGame("a", ALL4, "1", { finished: true }), aGame("b", ALL4, ""), aGame("c", ALL4, "1-6")] });
+    const msg = run("closeCourtWarning(s)", { s: bad });
+    assert(/2 เรื่อง/.test(msg), "counts the problems: " + msg);
+    assert(/เกมที่ 2/.test(msg) && /เกมที่ 3/.test(msg), "names the games");
+    assert(/ปิด Court ต่อไหม/.test(msg), "asks");
+    const many = aTeam({ matches: Array.from({ length: 12 }, (_, i) => aGame("g" + i, ALL4, "")) });
+    const longMsg = run("closeCourtWarning(s)", { s: many });
+    assert(/อีก 4 เรื่อง/.test(longMsg) && longMsg.split("\n").filter((l) => l.startsWith("•")).length === 8, "long lists are cut at 8");
+  });
+
+  await test("ปุ่มปิด Court: ยกเลิกคำเตือน = ไม่ปิด · ยืนยัน = ปิด · ตัวตรวจพัง = ยังปิดได้ · เปิดใหม่ไม่ถามอะไร", async () => {
+    const from = SRC.indexOf('$("btnCloseSession").addEventListener("click", () => {');
+    assert(from >= 0, "close handler not found");
+    const code = SRC.slice(from, SRC.indexOf("\n});\n", from) + 4);
+    const make = (status, warning) => {
+      const saved = []; const asked = []; let click;
+      const ctx = { $: () => ({ addEventListener: (_t, fn) => { click = fn; } }), console: { log() {}, warn() {}, error() {} },
+        currentSession: { status },
+        closeCourtWarning: () => { if (warning === "throw") throw new Error("boom"); return warning; },
+        confirm: (m) => { asked.push(m); return ctx.answer; }, answer: true,
+        saveSession: (p) => saved.push(p), toast: () => {} };
+      vm.runInContext(code, vm.createContext(ctx));
+      return { ctx, saved, asked, press: () => click() };
+    };
+    let t = make("open", "มีเรื่อง"); t.ctx.answer = false; t.press();
+    eq(t.saved.length, 0, "cancelled → stays open"); eq(t.asked.length, 1, "asked once");
+    t = make("open", "มีเรื่อง"); t.press();
+    eq(JSON.stringify(t.saved), '[{"status":"closed"}]', "confirmed → closes");
+    t = make("open", null); t.press();
+    eq(t.asked.length, 0, "nothing to say → no question"); eq(t.saved.length, 1, "closes");
+    t = make("open", "throw"); t.press();
+    eq(JSON.stringify(t.saved), '[{"status":"closed"}]', "a bug in the checker must never block closing");
+    t = make("closed", "มีเรื่อง"); t.press();
+    eq(t.asked.length, 0, "reopening asks nothing"); eq(JSON.stringify(t.saved), '[{"status":"open"}]', "reopens");
+  });
+
+  await test("ติ๊กจ่าย: เก็บยอดตอนจ่าย (paidCost) ปัด 2 ตำแหน่ง · เลิกจ่ายล้างเป็น null · ไม่มี undefined ส่งเข้า Firestore", async () => {
+    const run = auditCtx();
+    const s = aTeam({ courtFee: 100, courtFeeType: "total", members: aMembers(3), matches: [aGame("a", ["p1", "p2"], "1-3")] });
+    const paid = run("paidFields(true, 'p1')", { currentSession: s });
+    eq(paid.isPaid, true, "isPaid"); eq(paid.paidCost, 63.33, "100/3 + 3 × 10 rounded to satang");
+    eq(run("paidFields(true, 'p1', 99.999)", { currentSession: s }).paidCost, 100, "pre-computed bill wins and is rounded");
+    const un = run("paidFields(false, 'p1')", { currentSession: s });
+    eq(un.isPaid, false, "unpaid"); eq(un.paidCost, null, "cleared");
+    const ghost = run("paidFields(true, 'nobody')", { currentSession: s });
+    eq(ghost.paidCost, null, "unknown member → null, never undefined");
+    assert(Object.keys(ghost).includes("paidCost"), "key present");
+  });
+
+  await test("Audit: ไม่ใช้ไวยากรณ์ใหม่เกินที่แอปใช้อยู่ (||= &&= ??= พัง iPhone iOS 13 ทั้งแอป)", async () => {
+    assert(!/\|\|=|&&=|\?\?=/.test(SRC.replace(/\/\/.*$/gm, "")), "logical assignment operators need iOS 14+");
+  });
+
+  await test("ติ๊กจ่าย: เก็บยอดพังเมื่อไหร่ ต้องไม่ทำให้การบันทึกการจ่ายเงินล้ม (ได้ paidCost = null แล้วจ่ายต่อได้)", async () => {
+    const run = auditCtx();
+    const broken = { members: [{ id: "p1", name: "P1" }], matches: 5, courtFee: 100 };   // matches is not a list → calcTotals throws
+    let r;
+    try { r = run("paidFields(true, 'p1')", { currentSession: broken }); } catch (e) { throw new Error("paidFields threw: " + e.message); }
+    eq(r.isPaid, true, "still marks as paid"); eq(r.paidCost, null, "amount unknown");
+    eq(run("billFor('p1')", { currentSession: broken }), null, "billFor swallows the error");
+  });
+
+  await test("ติ๊กจ่ายทุกทางผ่าน paidFields (ติ๊กรายคน / จ่ายทั้งหมด / สลิป / สแกนกล้อง) ไม่มีจุดไหนตั้ง isPaid เองจนลืมเก็บยอด", async () => {
+    const literal = SRC.match(/\bisPaid:\s*(?:true|false|paid)\b/g) || [];
+    eq(literal.length, 2, "only paidFields itself writes isPaid: true/false");
+    eq((SRC.match(/\bpaidFields\(/g) || []).length, 5, "1 definition + toggle, mark-all, slip upload, camera scan");
+  });
+
+  await test("จ่ายทั้งหมด: เก็บยอดของแต่ละคน ณ ตอนกดยืนยัน · คนที่จ่ายไปก่อนแล้วไม่ถูกเขียนทับ", async () => {
+    const srv = makeServer();
+    const members = aMembers(4); members[0].isPaid = true; members[0].paidCost = 111;
+    const sess = aTeam({ members, matches: [aGame("a", ALL4, "1-3", { finished: true })] });
+    srv.docs.set("sessions/T", clone(sess));
+    const phone = makePhone(srv, "T", sess);
+    const from = SRC.indexOf('$("btnMarkAllPaid").addEventListener("click", () => {');
+    assert(from >= 0, "mark-all handler not found");
+    const code = SRC.slice(from, SRC.indexOf("\n});\n", from) + 4);
+    let click;
+    Object.assign(phone.ctx, { $: () => ({ disabled: false, addEventListener: (_t, fn) => { click = fn; } }), confirm: () => true, shuttleStock: null });
+    phone.run([extractLine(/^const fmt = .*$/m, "fmt"), extractLine(/^let __calcTotalsCache = .*$/m, "__calcTotalsCache"),
+      ...["listShuttleNumbers", "parseShuttleCount", "__makeTotalsKey", "calcTotals", "billFor", "paidFields"].map(extractFunction), code].join("\n\n"));
+    click();
+    await new Promise((r) => setTimeout(r, 80));
+    const got = serverSession(srv, "T").members;
+    eq(got.filter((m) => m.isPaid).length, 4, "everyone paid");
+    eq(got[0].paidCost, 111, "already-paid member keeps the amount recorded when they paid");
+    eq(got[1].paidCost, 130, "others get today's bill (100 + 3 × 10)");
+    assert(got.every((m) => m.paidCost === null || typeof m.paidCost === "number"), "no undefined/NaN");
+  });
+
+  if (!process.argv[2]) {
+    await test("Audit Log: หน้าต่างมีที่แสดงผลตรวจ (auditLogFindings) และสรุปท้ายตาราง (auditLogSummary)", async () => {
+      const html = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
+      const modal = html.slice(html.indexOf('id="auditLogModal"'), html.indexOf('id="pauseMembersModal"'));
+      assert(modal.includes('id="auditLogFindings"'), "findings box");
+      assert(modal.includes('id="auditLogSummary"'), "summary box");
+      assert(modal.indexOf('id="auditLogFindings"') < modal.indexOf("<table") && modal.indexOf("</table>") < modal.indexOf('id="auditLogSummary"'), "findings above the table, summary below it");
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 6) Version / cache bump (only when index.html & sw.js sit next to app.js)
 // ---------------------------------------------------------------------------
 const indexPath = path.join(appDir, "index.html");
