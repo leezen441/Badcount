@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./premium.css?v=3.30.0">
+  <link rel="stylesheet" href="./premium.css?v=3.31.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -1579,6 +1579,17 @@
   </div>
 
   <!-- ===== AUDIT LOG MODAL ===== -->
+  <!-- Bill detail: tap a price in the member list → where the amount comes from (v3.31.0) -->
+  <div id="billDetailModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm p-5 relative max-h-[85vh] flex flex-col border border-slate-100 dark:border-slate-700/50">
+      <div class="flex justify-between items-center mb-2 shrink-0">
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">🧾 ที่มาของยอด</h3>
+        <button id="btnCloseBillDetail" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <div id="billDetailBody" class="overflow-y-auto text-sm text-slate-600 dark:text-slate-300"></div>
+    </div>
+  </div>
+
   <div id="auditLogModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg p-6 relative max-h-[85vh] flex flex-col border border-slate-100 dark:border-slate-700/50">
       <div class="flex justify-between items-center mb-3 shrink-0">
@@ -1792,6 +1803,6 @@
   <!-- QR Code DECODE library (สำหรับอ่าน QR จากภาพสลิป + จากกล้อง) -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script type="module" src="./firebase-config.js"></script>
-  <script type="module" src="./app.js?v=3.30.0"></script>
+  <script type="module" src="./app.js?v=3.31.0"></script>
 </body>
 </html>

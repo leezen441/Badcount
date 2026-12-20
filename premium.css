@@ -1225,3 +1225,7 @@ html.theme-christmas .bc-stock-unit { color: #b399d9; }
 .bc-stock-num.bc-stock-num-sm.bc-stock-num-long { font-size: 40px; }
 .bc-stock-tubes { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--stock-accent); }
 .bc-stock-band { fill: var(--bc-primary); }
+
+/* v3.31.0 swap players: the name picked on a game card (waits for a 2nd tap in another game) */
+.bc-swap-pick { background: var(--bc-primary); color: #0f172a !important; padding: 0 4px; font-weight: 800; }
+html.theme-christmas .bc-swap-pick { color: #ffffff !important; }

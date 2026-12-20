@@ -2143,7 +2143,7 @@ function renderMembers() {
                 </button>
               ` : ''}
             </div>
-            <div class="font-extrabold text-xs sm:text-base ${priceColor} whitespace-nowrap text-right min-w-[52px] sm:min-w-[72px]">${fmt(totals.perMember[idx])} ฿</div>
+            <button type="button" data-act="bill-detail" data-idx="${idx}" class="font-extrabold text-xs sm:text-base ${priceColor} whitespace-nowrap text-right min-w-[52px] sm:min-w-[72px] underline decoration-dotted underline-offset-4" title="ดูที่มาของยอด">${fmt(totals.perMember[idx])} ฿</button>
           </div>
         </div>
 
@@ -2179,6 +2179,9 @@ function renderMembers() {
         openPaymentModal(idx);
         return;
       }
+
+      // bill-detail = แตะยอด → ดูที่มาของยอด (อ่านอย่างเดียว)
+      if (act === "bill-detail") { openBillDetail(idx); return; }
 
       // edit-player = แสดงตั้งค่าผู้เล่น
       if (act === "edit-player") {
@@ -2365,6 +2368,94 @@ function calcTotals(sessionObj) {
   __calcTotalsCache = { key, result };
   return result;
 }
+
+// ============================================================
+// BILL BREAKDOWN — แตะยอดในรายชื่อ → ดูว่ายอดมาจากไหน (v3.31.0, อ่านอย่างเดียว ไม่แก้ข้อมูล)
+// คิดแบบเดียวกับ calcTotals ทุกขั้น — tests สุ่ม 600 ทีมเทียบยอดกับ calcTotals ทุกคน
+// ============================================================
+function billBreakdown(s, memberId) {
+  const members = s?.members || [];
+  const m = members.find(x => x.id === memberId);
+  if (!m) return null;
+  const N = members.length;
+  const courtFee = +s.courtFee || 0;
+  const courtFeeType = s.courtFeeType || "perPerson";
+  const otherCost = +s.otherCost || 0;
+  const otherCostType = s.otherCostType || "perPerson";
+  const shuttlePrice = +s.shuttlePrice || 0;
+  const court = N > 0 ? (courtFeeType === "total" ? courtFee / N : courtFee) : 0;
+  const other = N > 0 ? (otherCostType === "total" ? otherCost / N : otherCost) : 0;
+
+  const games = [];
+  let matchShuttles = 0;
+  (s.matches || []).forEach((match, i) => {
+    const pIds = match.players || [match.a1, match.a2, match.b1, match.b2].filter(Boolean);
+    const times = pIds.filter(id => id === m.id).length;
+    if (times === 0) return;
+    const count = parseShuttleCount(match.shuttleNumbers, s);
+    const exemptPlayers = match.exemptPlayers || [];
+    const exemptCount = pIds.filter(id => exemptPlayers.includes(id)).length;
+    const partial = exemptCount > 0 && exemptCount < pIds.length;
+    const isExempt = exemptPlayers.includes(m.id);
+    let per = count;
+    if (partial) per = isExempt ? 0 : count * (pIds.length / (pIds.length - exemptCount));
+    for (let k = 0; k < times; k++) matchShuttles = matchShuttles + per;
+    games.push({ no: i + 1, count, shuttles: per * times, exempt: partial && isExempt });
+  });
+
+  const personal = m.shuttlesUsed || 0;
+  const individual = personal + matchShuttles;
+  let payable = individual;
+  if (m.excludeAllShuttles) payable = 0;
+  else if (m.shuttlesExcluded && m.shuttlesExcluded > 0) payable = Math.max(0, individual - m.shuttlesExcluded);
+  const shuttleCost = payable * shuttlePrice;
+  const manual = m.manualFee !== undefined && m.manualFee !== null && m.manualFee !== "" && !isNaN(m.manualFee);
+  return {
+    name: m.name || "?", manual, manualFee: manual ? +m.manualFee : null,
+    total: manual ? +m.manualFee : court + other + shuttleCost,
+    court, courtSplit: courtFeeType === "total" ? N : null,
+    other, otherSplit: otherCostType === "total" ? N : null,
+    shuttlePrice, games, personal, individual, payable,
+    excluded: individual - payable, excludeAll: !!m.excludeAllShuttles, shuttleCost,
+  };
+}
+
+function billDetailHtml(b) {
+  if (!b) return "";
+  const n = (x) => String(Math.round(x * 100) / 100);   // จำนวนลูก (อาจเป็นเศษเมื่อมีคนฟรีค่าลูกในเกม)
+  const baht = (x) => `${fmt(x)} ฿`;
+  const row = (label, value, cls = "") =>
+    `<div class="flex justify-between items-baseline gap-3 py-1.5 border-b border-slate-100 dark:border-slate-700/60 ${cls}"><span class="min-w-0">${label}</span><span class="font-bold tabular-nums whitespace-nowrap">${value}</span></div>`;
+  const totalRow = `<div class="flex justify-between items-baseline gap-3 pt-3 mt-1 text-base font-extrabold text-slate-800 dark:text-slate-100"><span>รวมที่ต้องจ่าย</span><span class="tabular-nums whitespace-nowrap">${baht(b.total)}</span></div>`;
+  let html = `<div class="text-base font-extrabold text-slate-800 dark:text-slate-100 mb-2 truncate">${escapeHtml(b.name)}</div>`;
+  if (b.manual) {
+    return html + `<div class="text-xs text-amber-600 dark:text-amber-400 py-2">✍️ แอดมินตั้งราคาเอง ${baht(b.manualFee)} — ไม่ได้คิดจากค่าสนาม/ค่าลูก</div>` + totalRow;
+  }
+  html += row(`🏟️ ค่าสนาม${b.courtSplit ? ` <span class="text-xs text-slate-400">(หาร ${b.courtSplit} คน)</span>` : ""}`, baht(b.court));
+  if (b.other) html += row(`🧾 ค่าใช้จ่ายอื่นๆ${b.otherSplit ? ` <span class="text-xs text-slate-400">(หาร ${b.otherSplit} คน)</span>` : ""}`, baht(b.other));
+  html += `<div class="pt-3 pb-1 text-xs font-bold text-slate-400">🏸 ค่าลูก (ลูกละ ${baht(b.shuttlePrice)})</div>`;
+  if (b.games.length === 0 && !b.personal) html += `<div class="py-1.5 text-xs text-slate-400">ยังไม่ได้ลงเล่นเกมไหน</div>`;
+  b.games.forEach(g => {
+    html += g.exempt
+      ? row(`เกมที่ ${g.no} <span class="text-xs text-sky-500">· ฟรีค่าลูก</span>`, "0 ลูก")
+      : row(`เกมที่ ${g.no}`, `${n(g.shuttles)} ลูก · ${baht(g.shuttles * b.shuttlePrice)}`);
+  });
+  if (b.personal) html += row("ลูกเบิกเอง", `${n(b.personal)} ลูก · ${baht(b.personal * b.shuttlePrice)}`);
+  if (b.excluded > 0) {
+    html += row(b.excludeAll ? `<span class="text-sky-500">ฟรีค่าลูกทั้งหมด</span>` : `<span class="text-sky-500">เว้นค่าลูก</span>`,
+      `−${n(b.excluded)} ลูก · −${baht(b.excluded * b.shuttlePrice)}`);
+  }
+  return html + totalRow;
+}
+
+function openBillDetail(idx) {
+  const m = (currentSession?.members || [])[idx];
+  if (!m) return;
+  $("billDetailBody").innerHTML = billDetailHtml(billBreakdown(currentSession, m.id));
+  $("billDetailModal").classList.remove("hidden");
+}
+$("btnCloseBillDetail")?.addEventListener("click", () => $("billDetailModal").classList.add("hidden"));
+$("billDetailModal")?.addEventListener("click", e => { if (e.target.id === "billDetailModal") $("billDetailModal").classList.add("hidden"); });
 
 function renderSummary() {
   const t = calcTotals();
@@ -2649,10 +2740,38 @@ function renderAuditLog() {
   }).join("");
 }
 
+// สลับคน 2 คนระหว่าง 2 เกม (v3.31.0) — pure function ใช้กับ saveMatches (แก้บนรายการล่าสุดจาก server)
+// คนที่เข้ามาแทนอยู่ตำแหน่งเดิม (ทีมเดิม) · ลูก/สนาม/Done อยู่กับเกม · สิทธิ์ฟรีค่าลูกติดตัวคน
+// ข้อมูลบน server ไม่ตรงกับที่เห็นแล้ว (คนย้าย/เกมถูกลบ/คนอยู่ในเกมนั้นอยู่แล้ว) → คืนรายการเดิม ไม่สลับ
+function swapPlayersInMatches(arr, matchIdA, pidA, matchIdB, pidB) {
+  if (matchIdA === matchIdB || pidA === pidB) return arr;
+  const iA = arr.findIndex(m => m && m.id === matchIdA);
+  const iB = arr.findIndex(m => m && m.id === matchIdB);
+  if (iA < 0 || iB < 0) return arr;
+  const playersOf = (m) => m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+  const pa = playersOf(arr[iA]), pb = playersOf(arr[iB]);
+  if (!pa.includes(pidA) || !pb.includes(pidB) || pa.includes(pidB) || pb.includes(pidA)) return arr;
+  const exA = arr[iA].exemptPlayers || [], exB = arr[iB].exemptPlayers || [];
+  const moveEx = (ex, out, inn, fromEx) => {
+    const r = ex.filter(id => id !== out);
+    if (fromEx.includes(inn)) r.push(inn);
+    return r;
+  };
+  const next = [...arr];
+  next[iA] = { ...arr[iA], players: pa.map(id => id === pidA ? pidB : id), exemptPlayers: moveEx(exA, pidA, pidB, exB) };
+  next[iB] = { ...arr[iB], players: pb.map(id => id === pidB ? pidA : id), exemptPlayers: moveEx(exB, pidB, pidA, exA) };
+  return next;
+}
+let swapPick = null;   // { matchId, pid } — ชื่อที่แตะเลือกไว้รอสลับ (เฉพาะเครื่องนี้)
+
 function renderMatches() {
   const list = $("matchesList");
   const matches = currentSession.matches || [];
   $("matchCount").textContent = matches.length;
+  if (swapPick) {   // เกม/คนที่เลือกไว้หายไปแล้ว (อีกเครื่องแก้ หรือเปลี่ยนทีม) → ยกเลิกการเลือก
+    const pm = matches.find(x => x.id === swapPick.matchId);
+    if (!pm || !(pm.players || [pm.a1, pm.a2, pm.b1, pm.b2].filter(Boolean)).includes(swapPick.pid)) swapPick = null;
+  }
 
   if (matches.length === 0) {
     list.innerHTML = `<p class="text-slate-400 text-center py-4 text-sm">ยังไม่มีเกม กดจัดเกมด้านล่าง</p>`;
@@ -2706,10 +2825,12 @@ function renderMatches() {
             
             const formatName = (pid) => {
               const name = escapeHtml(membersMap[pid] || '?');
-              if (exempts.includes(pid)) {
-                return `<span class="line-through text-slate-400 dark:text-slate-500 font-normal" title="ฟรีค่าลูกในเกมนี้">${name} 🏸</span>`;
-              }
-              return name;
+              const inner = exempts.includes(pid)
+                ? `<span class="line-through text-slate-400 dark:text-slate-500 font-normal" title="ฟรีค่าลูกในเกมนี้">${name} 🏸</span>`
+                : name;
+              // แตะชื่อ → เลือกไว้ แล้วแตะชื่อในเกมอื่นเพื่อสลับกัน (v3.31.0)
+              const picked = swapPick && swapPick.matchId === m.id && swapPick.pid === pid;
+              return `<span data-swap-match="${escapeHtml(m.id)}" data-swap-pid="${escapeHtml(pid)}" class="cursor-pointer rounded${picked ? " bc-swap-pick" : ""}">${inner}</span>`;
             };
 
             if (pIds.length === 4 && useTeams()) {
@@ -2780,6 +2901,40 @@ function renderMatches() {
 
       renderMatchDraft();
       $("matchModal").classList.remove("hidden");
+    });
+  });
+
+  // แตะชื่อผู้เล่นในการ์ด → เลือก · แตะชื่อในเกมอื่น → ถามแล้วสลับ 2 คนนั้น (บันทึกผ่าน transaction)
+  list.querySelectorAll("[data-swap-pid]").forEach(el => {
+    el.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const matchId = el.dataset.swapMatch, pid = el.dataset.swapPid;
+      const nameOf = (id) => (currentSession.members || []).find(x => x.id === id)?.name || "?";
+      const noOf = (id) => (currentSession.matches || []).findIndex(x => x.id === id) + 1;
+      const playersIn = (id) => {
+        const mm = (currentSession.matches || []).find(x => x.id === id);
+        return mm ? (mm.players || [mm.a1, mm.a2, mm.b1, mm.b2].filter(Boolean)) : [];
+      };
+      if (!swapPick || swapPick.matchId === matchId) {
+        // เลือกครั้งแรก / แตะชื่ออื่นในเกมเดียวกัน = เปลี่ยนตัวที่เลือก / แตะชื่อเดิมซ้ำ = ยกเลิก
+        swapPick = (swapPick && swapPick.matchId === matchId && swapPick.pid === pid) ? null : { matchId, pid };
+        renderMatches();
+        if (swapPick) toast(`🔁 แตะชื่อในเกมอื่นเพื่อสลับกับ ${nameOf(pid)}`, 3000);
+        return;
+      }
+      const pick = swapPick;
+      swapPick = null;
+      renderMatches();
+      if (pid === pick.pid || playersIn(pick.matchId).includes(pid) || playersIn(matchId).includes(pick.pid)) {
+        toast("สลับไม่ได้ — คนนี้อยู่ในเกมนั้นแล้ว", 3000);
+        return;
+      }
+      if (!confirm(`สลับ ${nameOf(pick.pid)} (เกมที่ ${noOf(pick.matchId)}) ↔ ${nameOf(pid)} (เกมที่ ${noOf(matchId)}) ?`)) return;
+      const ok = await saveMatches(arr => swapPlayersInMatches(arr, pick.matchId, pick.pid, matchId, pid));
+      if (!ok) return;
+      toast(playersIn(pick.matchId).includes(pid)
+        ? `🔁 สลับ ${nameOf(pick.pid)} ↔ ${nameOf(pid)} แล้ว`
+        : "สลับไม่ได้ — ข้อมูลเปลี่ยนไปแล้ว ลองใหม่อีกครั้ง", 3000);
     });
   });
 

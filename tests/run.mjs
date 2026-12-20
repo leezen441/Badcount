@@ -195,6 +195,7 @@ function makePhone(server, sessionId, localSession) {
       extractFunction("saveMatches"),
       extractFunction("saveMembers"),
       extractFunction("addMemberOnce"),
+      optionalFunction("swapPlayersInMatches"),    // v3.31.0 (missing on kdy → its tests skip)
       optionalFunction("stripVerifiedSlipImages"), // its own test fails if missing
     ].join("\n\n"),
     ctx,
@@ -1104,6 +1105,168 @@ if (hasOfflineSave) {
     const iCam = cam.indexOf("blockIfOffline()"), iTx = cam.indexOf("txUpdateList(");
     assert(iCam > 0 && iCam < iTx, "camera scan save must check blockIfOffline() before txUpdateList");
   });
+}
+
+// ---------------------------------------------------------------------------
+// 5e) Bill breakdown (v3.31.0): tap a price → see where the amount comes from
+// ---------------------------------------------------------------------------
+const hasBill = !process.argv[2] || /^function billBreakdown\s*\(/m.test(SRC);
+if (hasBill) {
+  const billCtx = () => {
+    const ctx = { console, JSON, Math, Array, Object, String, Number, Set, Map, isNaN, parseInt, parseFloat, currentSession: null };
+    vm.createContext(ctx);
+    vm.runInContext([
+      extractLine(/^const fmt = .*$/m, "fmt"),
+      extractLine(/^let __calcTotalsCache = .*$/m, "__calcTotalsCache"),
+      ...["escapeHtml", "listShuttleNumbers", "parseShuttleCount", "formatShuttleNumbers", "__makeTotalsKey", "calcTotals",
+          "billBreakdown", "billDetailHtml"].map(extractFunction),
+    ].join("\n\n"), ctx);
+    return (code, vars = {}) => { Object.assign(ctx, vars); return vm.runInContext(code, ctx); };
+  };
+  let _billRun; const run = (...a) => (_billRun ||= billCtx())(...a); // lazy: a missing function fails the test, not the whole run
+  let seedN = 7;
+  const rnd = (n) => { seedN = (seedN * 1103515245 + 12345) % 2147483648; return seedN % n; };
+  const randomTeam = () => {
+    const N = 2 + rnd(7);
+    const members = Array.from({ length: N }, (_, i) => {
+      const m = { id: `p${i}`, name: `P${i}`, isPaid: false, shuttlesUsed: rnd(3) };
+      const r = rnd(10);
+      if (r === 0) m.excludeAllShuttles = true;
+      else if (r === 1) m.shuttlesExcluded = 1 + rnd(3);
+      else if (r === 2) m.manualFee = 50 + rnd(100);
+      else if (r === 3) m.manualFee = "";
+      return m;
+    });
+    const simple = rnd(3) === 0;
+    let num = 1;
+    const matches = Array.from({ length: rnd(8) }, (_, i) => {
+      const k = [0, 2, 3, 4, 4, 4][rnd(6)];
+      const ids = [...members].sort(() => rnd(3) - 1).slice(0, k).map((m) => m.id);
+      const cnt = rnd(4);
+      const nums = simple ? String(cnt) : Array.from({ length: cnt }, () => num++).join(",");
+      const ex = ids.filter(() => rnd(4) === 0);
+      const g = { id: `g${i}`, shuttleNumbers: nums, exemptPlayers: ex };
+      if (rnd(5) === 0 && ids.length === 4) Object.assign(g, { a1: ids[0], a2: ids[1], b1: ids[2], b2: ids[3] });
+      else g.players = ids;
+      return g;
+    });
+    return { simpleShuttleCount: simple, courtFee: [0, 80, 100, 450][rnd(4)], courtFeeType: rnd(2) ? "total" : "perPerson",
+      shuttlePrice: [0, 10, 25][rnd(3)], otherCost: [0, 0, 30][rnd(3)], otherCostType: rnd(2) ? "total" : "perPerson", members, matches };
+  };
+  await test("ที่มายอด: ยอดรวมตรงกับยอดในรายชื่อทุกคน (สุ่ม 600 ทีม: ยกเว้นบางเกม/ทุกเกม, เว้น N ลูก, ตั้งราคาเอง, โหมดนับลูก, ค่าสนามแบบหาร)", async () => {
+    for (let t = 0; t < 600; t++) {
+      const s = randomTeam();
+      const per = run("calcTotals(s).perMember", { s });
+      s.members.forEach((m, i) => {
+        const b = run("billBreakdown(s, id)", { s, id: m.id });
+        assert(Math.abs(b.total - per[i]) < 1e-9, `team ${t} ${m.id}: breakdown ${b.total} vs list ${per[i]}`);
+        if (!b.manual) {
+          const parts = b.court + b.other + b.shuttleCost;
+          assert(Math.abs(parts - b.total) < 1e-9, `team ${t} ${m.id}: parts ${parts} vs total ${b.total}`);
+        }
+      });
+    }
+  });
+  await test("ที่มายอด: แสดงเฉพาะเกมที่คนนั้นเล่น เลขเกมตรงกับการ์ด และบอกเกมที่ฟรีค่าลูก", async () => {
+    const s = { courtFee: 100, courtFeeType: "perPerson", shuttlePrice: 10, members: [{ id: "a", name: "Ann", shuttlesUsed: 1 }, { id: "b", name: "Bob" }, { id: "c", name: "Cat" }, { id: "d", name: "Dan" }],
+      matches: [{ id: "g1", players: ["b", "c"], shuttleNumbers: "1" }, { id: "g2", players: ["a", "b", "c", "d"], shuttleNumbers: "2-3", exemptPlayers: [] },
+        { id: "g3", players: ["a", "b", "c", "d"], shuttleNumbers: "4", exemptPlayers: ["a"] }] };
+    const b = run("billBreakdown(s, 'a')", { s });
+    eq(b.games.map((g) => `${g.no}:${g.shuttles}:${g.exempt ? 1 : 0}`).join(), "2:2:1,3:0:1".replace("2:2:1", "2:2:0"), "games of Ann");
+    eq(b.personal, 1, "personal shuttles");
+    eq(b.total, 100 + 3 * 10, "total");
+    const bob = run("billBreakdown(s, 'b')", { s });
+    const g3 = bob.games.find((g) => g.no === 3);
+    assert(Math.abs(g3.shuttles - 4 / 3) < 1e-9, `Bob pays a share of Ann's free shuttle in game 3 (got ${g3.shuttles})`);
+    eq(run("billBreakdown(s, 'zzz')", { s }), null, "unknown member → null");
+  });
+  await test("ที่มายอด: หน้าต่างแสดงชื่อ (กัน HTML), เกม, ยอดรวม และราคาตั้งเอง", async () => {
+    const s = { courtFee: 300, courtFeeType: "total", shuttlePrice: 10, members: [{ id: "a", name: "<b>Ann</b>" }, { id: "b", name: "Bob", manualFee: 99 }, { id: "c", name: "Cat" }],
+      matches: [{ id: "g1", players: ["a", "c"], shuttleNumbers: "1-2" }] };
+    const html = run("billDetailHtml(billBreakdown(s, 'a'))", { s });
+    assert(!html.includes("<b>Ann</b>") && html.includes("&lt;b&gt;Ann&lt;/b&gt;"), "name escaped");
+    assert(html.includes("เกมที่ 1"), "game listed");
+    assert(html.includes("120.00"), `total 100 + 20 shown (${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300)})`);
+    assert(/หาร 3 คน/.test(html), "court split shown");
+    const man = run("billDetailHtml(billBreakdown(s, 'b'))", { s });
+    assert(man.includes("99.00") && /ตั้งราคาเอง/.test(man), "manual fee explained");
+  });
+  if (!process.argv[2]) {
+    await test("ที่มายอด: ยอดในรายชื่อเป็นปุ่ม bill-detail และเปิดหน้าต่างโดยไม่บันทึกอะไร", async () => {
+      const rm = extractFunction("renderMembers");
+      assert(/data-act="bill-detail"/.test(rm), "price must be a bill-detail button");
+      const iAct = rm.indexOf('act === "bill-detail"'), iSave = rm.indexOf("saveMembers(");
+      assert(iAct > 0 && iAct < iSave, "bill-detail handled before any save");
+      assert(/act === "bill-detail"\)\s*\{\s*openBillDetail\(idx\);\s*return;\s*\}/.test(rm), "opens and returns");
+      const html = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
+      assert(/<div id="billDetailModal" class="hidden fixed inset-0/.test(html), "#billDetailModal (hidden, fixed) in index.html");
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5f) Swap two players between games (v3.31.0)
+// ---------------------------------------------------------------------------
+const hasSwap = !process.argv[2] || /^function swapPlayersInMatches\s*\(/m.test(SRC);
+if (hasSwap) {
+  let _swCtx;
+  const sw = (arr, ...args) => {
+    if (!_swCtx) { _swCtx = { JSON, Array, Object }; vm.createContext(_swCtx); vm.runInContext(extractFunction("swapPlayersInMatches"), _swCtx); }
+    return vm.runInContext("swapPlayersInMatches(arr, a1, a2, a3, a4)", Object.assign(_swCtx, { arr, a1: args[0], a2: args[1], a3: args[2], a4: args[3] }));
+  };
+  const G = () => [
+    { id: "g1", players: ["a", "b", "c", "d"], shuttleNumbers: "1", exemptPlayers: ["b"] },
+    { id: "g2", players: ["e", "f", "g", "h"], shuttleNumbers: "2", exemptPlayers: [] },
+    { id: "g3", players: ["i", "j", "k", "l"], shuttleNumbers: "3" },
+  ];
+  await test("สลับคน: แทนที่ตำแหน่งเดิม (ทีมเดิม) เกมอื่นไม่เปลี่ยน ข้อมูลต้นฉบับไม่ถูกแก้", async () => {
+    const before = G(); const snap = JSON.stringify(before);
+    const out = sw(before, "g1", "c", "g2", "f");
+    eq(out[0].players.join(), "a,b,f,d", "game 1");
+    eq(out[1].players.join(), "e,c,g,h", "game 2");
+    eq(JSON.stringify(out[2]), JSON.stringify(before[2]), "game 3 untouched");
+    eq(out[0].shuttleNumbers + out[1].shuttleNumbers, "12", "shuttles stay with the game");
+    eq(JSON.stringify(before), snap, "input not mutated");
+  });
+  await test("สลับคน: สิทธิ์ฟรีค่าลูกติดตัวคน (ย้ายไปเกมใหม่ด้วย)", async () => {
+    const out = sw(G(), "g1", "b", "g2", "e");
+    eq(out[0].exemptPlayers.join(), "", "game 1 exempt");
+    eq(out[1].exemptPlayers.join(), "b", "game 2 exempt");
+  });
+  await test("สลับคน: ข้อมูลบน server เปลี่ยนไปแล้ว → ไม่สลับ (คืนรายการเดิม)", async () => {
+    const g = G();
+    eq(sw(g, "g1", "zz", "g2", "f"), g, "player no longer in game 1");
+    eq(sw(g, "g1", "c", "g2", "zz"), g, "player no longer in game 2");
+    eq(sw(g, "g1", "c", "gX", "f"), g, "game deleted");
+    eq(sw(g, "g1", "c", "g1", "a"), g, "same game");
+    const dup = G(); dup[1].players[3] = "c";
+    eq(sw(dup, "g1", "c", "g2", "f"), dup, "c already in game 2");
+  });
+  await test("สลับคน: เกมแบบเก่า (a1,a2,b1,b2) สลับได้", async () => {
+    const g = [{ id: "o1", a1: "a", a2: "b", b1: "c", b2: "d", shuttleNumbers: "1" }, { id: "o2", players: ["e", "f"], shuttleNumbers: "2" }];
+    const out = sw(g, "o1", "b", "o2", "e");
+    eq(out[0].players.join(), "a,e,c,d", "old-format game now has players");
+    eq(out[1].players.join(), "b,f", "game 2");
+  });
+  await test("สลับคน: มือถือข้อมูลค้าง (เห็น 4 เกม) สลับ → server ยังมีครบ 11 เกม และสลับถูก", async () => {
+    const srv = makeServer(); const full = seed(srv, "S", 11, 8);
+    full.matches.forEach((m, i) => { delete m.a1; delete m.a2; delete m.b1; delete m.b2; m.players = [`p${(i % 8) + 1}`, `p${((i + 1) % 8) + 1}`]; });
+    srv.docs.set("sessions/S", clone(full));
+    const phone = makePhone(srv, "S", { ...full, matches: full.matches.slice(0, 4) });
+    await phone.run(`saveMatches(arr => swapPlayersInMatches(arr, "g1", "p1", "g3", "p4"))`);
+    const ms = serverSession(srv, "S").matches;
+    eq(ms.length, 11, "games on server");
+    eq(ms[0].players.join(), "p4,p2", "game 1");
+    eq(ms[2].players.join(), "p3,p1", "game 3");
+  });
+  if (!process.argv[2]) {
+    await test("สลับคน: ชื่อบนการ์ดเกมแตะได้ (data-swap-pid) และบันทึกผ่าน saveMatches เท่านั้น", async () => {
+      const rm = extractFunction("renderMatches");
+      assert(/data-swap-pid=/.test(rm) && /data-swap-match=/.test(rm), "names carry data-swap-pid / data-swap-match");
+      assert(/saveMatches\(arr => swapPlayersInMatches\(arr,/.test(rm), "swap saved via saveMatches(transaction)");
+      assert(/confirm\(/.test(rm.slice(rm.indexOf("data-swap-pid]"))), "asks before swapping");
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
