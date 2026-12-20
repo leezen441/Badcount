@@ -563,12 +563,26 @@ function parseShuttleCount(str, sessionObj = null) {
   return count;
 }
 
+// v3.30.0: กดบันทึกตอนออฟไลน์ → เตือนทันที (blockIfOffline) แล้วกั้น toast อื่นไว้สั้นๆ
+// เพราะบางปุ่มขึ้น "…เรียบร้อย" ทันทีโดยไม่รอผลบันทึก — ไม่ให้ทับคำเตือน (กั้นเฉพาะตอนยังออฟไลน์)
+let toastHoldUntil = 0;
+const OFFLINE_SAVE_MSG = "📡 No internet — try again when online";
 function toast(msg, ms = 2200) {
+  if (Date.now() < toastHoldUntil && navigator.onLine === false) return;
   const el = $("toast");
   el.textContent = msg;
   el.style.opacity = "1";
   clearTimeout(el._t);
   el._t = setTimeout(() => { el.style.opacity = "0"; }, ms);
+}
+
+// true = เครื่องนี้ออฟไลน์ (เบราว์เซอร์บอกชัดว่า onLine === false) → เตือนแล้ว ให้ผู้เรียกหยุด
+function blockIfOffline() {
+  if (navigator.onLine !== false) return false;
+  toastHoldUntil = 0;
+  toast(OFFLINE_SAVE_MSG, 3000);
+  toastHoldUntil = Date.now() + 3000;
+  return true;
 }
 
 // ============================================================
@@ -2895,6 +2909,7 @@ async function txUpdateList(ref, field, mutate, opts = {}) {
 async function saveListField(field, mutate) {
   const sessionId = currentSessionId;
   if (!sessionId || !currentSession) return false;
+  if (blockIfOffline()) return false; // เครื่องนี้ไม่มีเน็ต → ไม่แก้จอ ไม่ส่ง (transaction ต้องใช้เน็ต)
   const ids = (arr) => arr.map(x => x.id).join(",");
   const localIds = ids(currentSession[field] || []);
 
@@ -4922,6 +4937,7 @@ $("paymentModal")?.addEventListener("click", (e) => {
 $("paymentSlipInput")?.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file || paymentMemberIdx === null || !currentSession || !currentSessionId) return;
+  if (blockIfOffline()) { e.target.value = ""; return; } // ไม่มีเน็ต → ไม่เริ่มอัปโหลด (กันค้าง "กำลังอัปโหลด")
 
   $("paymentUploadLabel").classList.add("hidden");
   $("paymentUploading").classList.remove("hidden");
@@ -5211,6 +5227,11 @@ async function handleCameraQRDetected(qrData) {
 }
 
 async function saveCameraScanResult(member, qrData, qrAmount) {
+  if (blockIfOffline()) {
+    if ($("cameraScanStatus")) $("cameraScanStatus").textContent = OFFLINE_SAVE_MSG;
+    setTimeout(closeCameraScan, 2500);
+    return;
+  }
   try {
     await txUpdateList(doc(db, "sessions", currentSessionId), "members", arr => arr.map(m =>
       m.id === member.id

@@ -178,6 +178,7 @@ function makePhone(server, sessionId, localSession) {
       throw new Error("transaction failed after retries");
     },
     toast: (msg) => calls.toast.push(String(msg)),
+    blockIfOffline: () => false, // these fake phones are online (offline case has its own tests)
     renderSession: () => { calls.render++; },
     forceResyncFirestore: (reason) => calls.resync.push(reason),
     currentSessionId: sessionId,
@@ -1023,6 +1024,86 @@ if (hasOffline) {
       assert(/role="status"/.test(tag), "role=status for screen readers");
     });
   }
+}
+
+// ---------------------------------------------------------------------------
+// 5d) Offline save warning (v3.30.0): offline phone → warn at once, change nothing
+// ---------------------------------------------------------------------------
+const hasOfflineSave = !process.argv[2] || /^function blockIfOffline\s*\(/m.test(SRC);
+if (hasOfflineSave) {
+  const offSaveCtx = (onLine) => {
+    const toastEl = { textContent: "", style: {}, _t: null };
+    const log = { toasts: [], tx: 0, renders: 0 };
+    const ctx = {
+      console: { error() {}, log() {}, warn() {} }, Date, Math, JSON,
+      navigator: { onLine },
+      document: { getElementById: (id) => (id === "toast" ? toastEl : null) },
+      setTimeout: () => 0, clearTimeout: () => {},
+      currentSessionId: "S1",
+      currentSession: { matches: [{ id: "m1", shuttleNumbers: "1" }], members: [] },
+      renderSession: () => { log.renders++; },
+      doc: () => ({ id: "S1" }), db: {},
+      txUpdateList: async (ref, field, mutate) => { log.tx++; return { before: [{ id: "m1" }], written: mutate([{ id: "m1", shuttleNumbers: "1" }]) }; },
+      forceResyncFirestore: () => {},
+      log, toastEl,
+    };
+    vm.createContext(ctx);
+    vm.runInContext([
+      extractLine(/^const \$ = .*$/m, "$ helper"),
+      extractLine(/^let toastHoldUntil = .*$/m, "toastHoldUntil"),
+      extractLine(/^const OFFLINE_SAVE_MSG = .*$/m, "OFFLINE_SAVE_MSG"),
+      extractFunction("toast"), extractFunction("blockIfOffline"), extractFunction("saveListField"),
+    ].join("\n"), ctx);
+    const origToast = ctx.toast;
+    ctx.toast = (m, ms) => { log.toasts.push(m); return origToast(m, ms); };
+    vm.runInContext("toast = globalThis.toast;", ctx);
+    return ctx;
+  };
+  await test("บันทึกตอนออฟไลน์: เตือนทันที ไม่เปลี่ยนจอ ไม่ส่ง transaction", async () => {
+    const c = offSaveCtx(false);
+    const ok = await vm.runInContext(`saveListField("matches", arr => arr.map(m => ({ ...m, shuttleNumbers: "1-2" })))`, c);
+    eq(ok, false, "returns false");
+    eq(c.log.tx, 0, "no transaction while offline");
+    eq(c.log.renders, 0, "no optimistic re-render");
+    eq(c.currentSession.matches[0].shuttleNumbers, "1", "local data untouched");
+    assert(/No internet/.test(c.toastEl.textContent), `offline warning shown (got "${c.toastEl.textContent}")`);
+  });
+  await test("บันทึกตอนออนไลน์: ทำงานเหมือนเดิม", async () => {
+    const c = offSaveCtx(true);
+    const ok = await vm.runInContext(`saveListField("matches", arr => arr.map(m => ({ ...m, shuttleNumbers: "1-2" })))`, c);
+    eq(ok, true, "returns true");
+    eq(c.log.tx, 1, "transaction sent");
+    eq(c.currentSession.matches[0].shuttleNumbers, "1-2", "saved value shown");
+  });
+  await test("onLine ไม่รู้ค่า (undefined) → ไม่บล็อก (กันบล็อกผิด)", async () => {
+    const c = offSaveCtx(undefined);
+    eq(vm.runInContext("blockIfOffline()", c), false, "unknown state must not block");
+  });
+  await test("ข้อความ 'เรียบร้อย' ที่ตามมาทันที ไม่ทับคำเตือนออฟไลน์", async () => {
+    const c = offSaveCtx(false);
+    vm.runInContext(`saveListField("matches", a => a); toast("ลดจำนวนลูกเกมที่ 1 เรียบร้อย 🏸");`, c);
+    assert(/No internet/.test(c.toastEl.textContent), `warning must stay (got "${c.toastEl.textContent}")`);
+  });
+  await test("เน็ตกลับมาแล้ว toast ปกติขึ้นได้ทันที (ไม่ค้างกั้น)", async () => {
+    const c = offSaveCtx(false);
+    vm.runInContext(`blockIfOffline();`, c);
+    c.navigator.onLine = true;
+    vm.runInContext(`toast("🌐 เชื่อมต่ออินเทอร์เน็ตได้แล้ว")`, c);
+    assert(/เชื่อมต่อ/.test(c.toastEl.textContent), "online toast must show");
+  });
+  await test("toast ปกติ (ไม่ได้บล็อก) ไม่ถูกกั้นแม้ออฟไลน์", async () => {
+    const c = offSaveCtx(false);
+    vm.runInContext(`toast("hello")`, c);
+    eq(c.toastEl.textContent, "hello", "plain toast works");
+  });
+  await test("จ่ายเงิน: อัปสลิป + สแกนกล้อง เช็คออฟไลน์ก่อนเริ่ม", async () => {
+    const slip = /\$\("paymentSlipInput"\)\?\.addEventListener\("change", async \(e\) => \{([\s\S]*?)\n\}\);/.exec(SRC)?.[1] || "";
+    const iBlock = slip.indexOf("blockIfOffline()"), iUp = slip.indexOf('$("paymentUploading").classList.remove("hidden")');
+    assert(iBlock > 0 && iBlock < iUp, "slip upload must check blockIfOffline() before showing 'uploading'");
+    const cam = extractFunction("saveCameraScanResult");
+    const iCam = cam.indexOf("blockIfOffline()"), iTx = cam.indexOf("txUpdateList(");
+    assert(iCam > 0 && iCam < iTx, "camera scan save must check blockIfOffline() before txUpdateList");
+  });
 }
 
 // ---------------------------------------------------------------------------
