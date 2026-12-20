@@ -2745,6 +2745,22 @@ function swapPlayersInMatches(arr, matchIdA, pidA, matchIdB, pidB) {
   next[iB] = { ...arr[iB], players: pb.map(id => id === pidB ? pidA : id), exemptPlayers: moveEx(exB, pidB, pidA, exA) };
   return next;
 }
+// สลับทีมในเกมเดียวกัน (v3.31.2): เกม 4 คน ตำแหน่ง 0-1 = ทีมแดง, 2-3 = ทีมฟ้า → สลับ 2 คนที่อยู่คนละทีม
+// ลูก/สนาม/Done/ฟรีค่าลูก ไม่เปลี่ยน (ยังเล่นเกมเดิม) · ข้อมูลบน server ไม่ตรงแล้ว / ทีมเดียวกัน → คืนรายการเดิม
+function swapTeamsInMatch(arr, matchId, pidA, pidB) {
+  const i = arr.findIndex(m => m && m.id === matchId);
+  if (i < 0) return arr;
+  const m = arr[i];
+  const p = m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
+  const ia = p.indexOf(pidA), ib = p.indexOf(pidB);
+  if (p.length !== 4 || ia < 0 || ib < 0 || (ia < 2) === (ib < 2)) return arr;
+  const players = [...p];
+  players[ia] = pidB;
+  players[ib] = pidA;
+  const next = [...arr];
+  next[i] = { ...m, players };
+  return next;
+}
 let swapPick = null;   // { matchId, pid } — ชื่อที่แตะเลือกไว้รอสลับ (เฉพาะเครื่องนี้)
 
 function renderMatches() {
@@ -2898,11 +2914,29 @@ function renderMatches() {
         const mm = (currentSession.matches || []).find(x => x.id === id);
         return mm ? (mm.players || [mm.a1, mm.a2, mm.b1, mm.b2].filter(Boolean)) : [];
       };
+      // แตะชื่อคนละทีมในเกมเดียวกัน (เกม 4 คน) → สลับทีม 2 คนนั้น
+      if (swapPick && swapPick.matchId === matchId && swapPick.pid !== pid) {
+        const p = playersIn(matchId);
+        const ia = p.indexOf(swapPick.pid), ib = p.indexOf(pid);
+        if (p.length === 4 && ia >= 0 && ib >= 0 && (ia < 2) !== (ib < 2)) {
+          const pick = swapPick;
+          swapPick = null;
+          renderMatches();
+          if (!confirm(`สลับทีม ${nameOf(pick.pid)} ↔ ${nameOf(pid)} (เกมที่ ${noOf(matchId)}) ?`)) return;
+          const ok = await saveMatches(arr => swapTeamsInMatch(arr, matchId, pick.pid, pid));
+          if (!ok) return;
+          const now = playersIn(matchId);
+          toast(now.indexOf(pid) === ia
+            ? `🔁 สลับทีม ${nameOf(pick.pid)} ↔ ${nameOf(pid)} แล้ว`
+            : "สลับไม่ได้ — ข้อมูลเปลี่ยนไปแล้ว ลองใหม่อีกครั้ง", 3000);
+          return;
+        }
+      }
       if (!swapPick || swapPick.matchId === matchId) {
-        // เลือกครั้งแรก / แตะชื่ออื่นในเกมเดียวกัน = เปลี่ยนตัวที่เลือก / แตะชื่อเดิมซ้ำ = ยกเลิก
+        // เลือกครั้งแรก / แตะชื่ออื่นทีมเดียวกัน = เปลี่ยนตัวที่เลือก / แตะชื่อเดิมซ้ำ = ยกเลิก
         swapPick = (swapPick && swapPick.matchId === matchId && swapPick.pid === pid) ? null : { matchId, pid };
         renderMatches();
-        if (swapPick) toast(`🔁 แตะชื่อในเกมอื่นเพื่อสลับกับ ${nameOf(pid)}`, 3000);
+        if (swapPick) toast(`🔁 แตะชื่อในเกมอื่น หรือทีมตรงข้าม เพื่อสลับกับ ${nameOf(pid)}`, 3000);
         return;
       }
       const pick = swapPick;

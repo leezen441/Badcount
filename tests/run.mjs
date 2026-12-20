@@ -196,6 +196,7 @@ function makePhone(server, sessionId, localSession) {
       extractFunction("saveMembers"),
       extractFunction("addMemberOnce"),
       optionalFunction("swapPlayersInMatches"),    // v3.31.0 (missing on kdy → its tests skip)
+      optionalFunction("swapTeamsInMatch"),        // v3.31.2
       optionalFunction("stripVerifiedSlipImages"), // its own test fails if missing
     ].join("\n\n"),
     ctx,
@@ -1299,6 +1300,52 @@ if (hasSwap) {
     eq(ms[0].players.join(), "p4,p2", "game 1");
     eq(ms[2].players.join(), "p3,p1", "game 3");
   });
+  // ---- v3.31.2: swap two players between the red and blue team of the SAME game ----
+  let _stCtx;
+  const st = (arr, ...a) => {
+    if (!_stCtx) { _stCtx = { JSON, Array, Object }; vm.createContext(_stCtx); vm.runInContext(extractFunction("swapTeamsInMatch"), _stCtx); }
+    return vm.runInContext("swapTeamsInMatch(arr, a1, a2, a3)", Object.assign(_stCtx, { arr, a1: a[0], a2: a[1], a3: a[2] }));
+  };
+  await test("สลับทีม: แดง↔ฟ้า ในเกมเดียวกัน สลับตำแหน่ง 2 คน เกมอื่น/ลูก/ฟรีค่าลูกไม่เปลี่ยน", async () => {
+    const before = G(); const snap = JSON.stringify(before);
+    const out = st(before, "g1", "b", "c");
+    eq(out[0].players.join(), "a,c,b,d", "game 1 teams");
+    eq(out[0].exemptPlayers.join(), "b", "exemption unchanged");
+    eq(out[0].shuttleNumbers, "1", "shuttles unchanged");
+    eq(JSON.stringify(out.slice(1)), JSON.stringify(before.slice(1)), "other games untouched");
+    eq(JSON.stringify(before), snap, "input not mutated");
+  });
+  await test("สลับทีม: ทีมเดียวกัน / เกมไม่ใช่ 4 คน / คนไม่อยู่แล้ว → ไม่สลับ (คืนรายการเดิม)", async () => {
+    const g = G();
+    eq(st(g, "g1", "a", "b"), g, "same team (red)");
+    eq(st(g, "g1", "c", "d"), g, "same team (blue)");
+    eq(st(g, "g1", "a", "zz"), g, "player gone");
+    eq(st(g, "gX", "a", "c"), g, "game gone");
+    const three = [{ id: "t", players: ["a", "b", "c"] }];
+    eq(st(three, "t", "a", "c"), three, "3-player game has no teams");
+  });
+  await test("สลับทีม: เกมแบบเก่า (a1,a2,b1,b2) สลับได้", async () => {
+    const out = st([{ id: "o", a1: "a", a2: "b", b1: "c", b2: "d" }], "o", "a", "d");
+    eq(out[0].players.join(), "d,b,c,a", "old-format teams");
+  });
+  await test("สลับทีม: มือถือข้อมูลค้าง (เห็น 4 เกม) สลับทีม → server ยังมีครบ 11 เกม", async () => {
+    const srv = makeServer(); const full = seed(srv, "S", 11, 8);
+    const phone = makePhone(srv, "S", { ...full, matches: full.matches.slice(0, 4) });
+    await phone.run(`saveMatches(arr => swapTeamsInMatch(arr, "g2", "p1", "p4"))`);
+    const ms = serverSession(srv, "S").matches;
+    eq(ms.length, 11, "games on server");
+    eq(ms[1].players.join(), "p4,p2,p3,p1", "game 2 teams swapped");
+    eq(ms[0].players, undefined, "game 1 untouched (still old format)");
+  });
+  if (!process.argv[2]) {
+    await test("สลับทีม: แตะชื่อต่างทีมในเกมเดียวกัน → ถามแล้วบันทึกผ่าน saveMatches", async () => {
+      const rm = extractFunction("renderMatches");
+      assert(/saveMatches\(arr => swapTeamsInMatch\(arr,/.test(rm), "team swap saved via saveMatches(transaction)");
+      const iTeam = rm.indexOf("swapTeamsInMatch(arr,");
+      assert(/confirm\(/.test(rm.slice(rm.indexOf("data-swap-pid]"), iTeam)), "asks before swapping teams");
+    });
+  }
+
   if (!process.argv[2]) {
     await test("สลับคน: ชื่อบนการ์ดเกมแตะได้ (data-swap-pid) และบันทึกผ่าน saveMatches เท่านั้น", async () => {
       const rm = extractFunction("renderMatches");
