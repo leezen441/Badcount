@@ -2872,6 +2872,7 @@ function renderMatches() {
       editingMatchId = matchId;
       matchDraftPlayers = [...(match.players || [match.a1, match.a2, match.b1, match.b2].filter(Boolean))];
       matchDraftExempts = [...(match.exemptPlayers || [])];
+      draftSwapSlot = null;
       $("fldMatchShuttles").value = match.shuttleNumbers || "";
       populateMatchCourtSelect(match.courtId || "");
       $("matchModalTitle").textContent = "✏️ แก้ไขเกม";
@@ -3740,6 +3741,16 @@ $("btnDeleteSession").addEventListener("click", async () => {
 // ============================================================
 let matchDraftPlayers = [];
 let matchDraftExempts = [];
+// หน้าต่างแก้เกม: แตะชื่อในช่องทีม → เลือก · แตะชื่อทีมตรงข้าม → สลับช่องกัน (แค่ร่าง บันทึกตอนกด Save) — v3.31.4
+let draftSwapSlot = null;
+function swapDraftSlots(players, i, j) {
+  if (![0, 1, 2, 3].includes(i) || ![0, 1, 2, 3].includes(j) || (i < 2) === (j < 2)) return players;
+  if (!players[i] || !players[j]) return players;
+  const next = [...players];
+  next[i] = players[j];
+  next[j] = players[i];
+  return next;
+}
 let editingMatchId = null;
 
 function getNextShuttleNumber() {
@@ -3830,6 +3841,7 @@ $("btnAddMatch").addEventListener("click", () => {
   editingMatchId = null;
   matchDraftPlayers = [];
   matchDraftExempts = [];
+  draftSwapSlot = null;
   
   const isSimple = !!currentSession?.simpleShuttleCount;
   $("fldMatchShuttles").value = isSimple ? "" : String(getNextShuttleNumber());
@@ -4166,6 +4178,7 @@ function renderMatchDraft() {
 
   const activeCount = matchDraftPlayers.filter(Boolean).length;
   $("selPlayerCount").textContent = activeCount;
+  if (draftSwapSlot !== null && !matchDraftPlayers[draftSwapSlot]) draftSwapSlot = null;
 
   if (useT) {
     selectedBox?.classList.add("hidden");
@@ -4185,8 +4198,8 @@ function renderMatchDraft() {
           const skillBadge = `<span class="bg-rose-700 text-white font-extrabold rounded px-1.5 py-0.5 text-[9px] shrink-0" title="ระดับมือ">${m.skill || '?'}</span>`;
           const isExempt = matchDraftExempts.includes(id);
           teamAHtml += `
-            <div class="inline-flex items-center bg-rose-500 text-white text-xs font-semibold rounded-full shadow-sm ring-2 ${isExempt ? 'ring-amber-400 ring-offset-2' : 'ring-rose-300 dark:ring-rose-900/50 ring-offset-1'} pr-1.5 pl-3 py-0.5 gap-1.5 shrink-0">
-              <span class="truncate max-w-[65px] ${isExempt ? 'text-amber-200 line-through font-normal' : ''}">${escapeHtml(m.name)}</span>
+            <div data-draft-swap="${slotIdx}" class="inline-flex cursor-pointer items-center bg-rose-500 text-white text-xs font-semibold rounded-full shadow-sm ring-2 ${isExempt ? 'ring-amber-400 ring-offset-2' : 'ring-rose-300 dark:ring-rose-900/50 ring-offset-1'} pr-1.5 pl-3 py-0.5 gap-1.5 shrink-0" title="แตะ แล้วแตะชื่อทีมตรงข้ามเพื่อสลับ">
+              <span class="truncate max-w-[65px] rounded ${draftSwapSlot === slotIdx ? 'bc-swap-pick' : ''} ${isExempt ? 'text-amber-200 line-through font-normal' : ''}">${escapeHtml(m.name)}</span>
               ${skillBadge}
               <button data-draft-id="${id}" class="hover:bg-rose-600 rounded-full w-4 h-4 flex items-center justify-center font-bold text-[10px] shrink-0" title="เอาออกจากทีม A">✕</button>
             </div>
@@ -4214,8 +4227,8 @@ function renderMatchDraft() {
           const skillBadge = `<span class="bg-sky-700 text-white font-extrabold rounded px-1.5 py-0.5 text-[9px] shrink-0" title="ระดับมือ">${m.skill || '?'}</span>`;
           const isExempt = matchDraftExempts.includes(id);
           teamBHtml += `
-            <div class="inline-flex items-center bg-sky-500 text-white text-xs font-semibold rounded-full shadow-sm ring-2 ${isExempt ? 'ring-amber-400 ring-offset-2' : 'ring-sky-300 dark:ring-sky-900/50 ring-offset-1'} pr-1.5 pl-3 py-0.5 gap-1.5 shrink-0">
-              <span class="truncate max-w-[65px] ${isExempt ? 'text-amber-200 line-through font-normal' : ''}">${escapeHtml(m.name)}</span>
+            <div data-draft-swap="${slotIdx}" class="inline-flex cursor-pointer items-center bg-sky-500 text-white text-xs font-semibold rounded-full shadow-sm ring-2 ${isExempt ? 'ring-amber-400 ring-offset-2' : 'ring-sky-300 dark:ring-sky-900/50 ring-offset-1'} pr-1.5 pl-3 py-0.5 gap-1.5 shrink-0" title="แตะ แล้วแตะชื่อทีมตรงข้ามเพื่อสลับ">
+              <span class="truncate max-w-[65px] rounded ${draftSwapSlot === slotIdx ? 'bc-swap-pick' : ''} ${isExempt ? 'text-amber-200 line-through font-normal' : ''}">${escapeHtml(m.name)}</span>
               ${skillBadge}
               <button data-draft-id="${id}" class="hover:bg-sky-600 rounded-full w-4 h-4 flex items-center justify-center font-bold text-[10px] shrink-0" title="เอาออกจากทีม B">✕</button>
             </div>
@@ -4499,6 +4512,24 @@ function renderMatchDraft() {
   $("btnSaveMatch").className = activeCount === 4
     ? "text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg font-bold shadow-sm flex items-center gap-1 transition-all active:scale-95 shrink-0"
     : "text-xs bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 px-2.5 py-1.5 rounded-lg font-bold shrink-0 cursor-not-allowed";
+
+  // แตะชื่อในช่องทีม: เลือก / ยกเลิก / สลับกับทีมตรงข้าม (แก้แค่ร่าง — กด Save ถึงจะบันทึก)
+  $("matchModal").querySelectorAll("[data-draft-swap]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;   // ✕ บนป้ายชื่อ = เอาคนออก (ปุ่มมีงานของตัวเอง)
+      e.stopPropagation();
+      const slot = parseInt(el.dataset.draftSwap, 10);
+      if (draftSwapSlot === null || draftSwapSlot === slot || (draftSwapSlot < 2) === (slot < 2)) {
+        draftSwapSlot = draftSwapSlot === slot ? null : slot;
+        renderMatchDraft();
+        if (draftSwapSlot !== null) toast("🔁 แตะชื่อทีมตรงข้ามเพื่อสลับ", 2500);
+        return;
+      }
+      matchDraftPlayers = swapDraftSlots(matchDraftPlayers, draftSwapSlot, slot);
+      draftSwapSlot = null;
+      renderMatchDraft();
+    });
+  });
 
   $("matchModal").querySelectorAll("button[data-draft-id]").forEach(btn => {
     btn.addEventListener("click", () => {

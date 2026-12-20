@@ -5,7 +5,7 @@
 // - Cache เบาๆ + network-first strategy
 // ============================================================
 
-const CACHE_NAME = "badcount-v121";
+const CACHE_NAME = "badcount-v122";
 const PRECACHE_URLS = [
   "/",
   "/index.html",

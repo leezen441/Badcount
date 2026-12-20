@@ -1262,6 +1262,40 @@ if (hasSwap) {
       eq((rm.match(/saveMatches\(arr => swap/g) || []).length, 1, "only one swap save (team swap)");
     });
   }
+  // ---- v3.31.4: swap red/blue inside the ✏️ edit-game window (draft only, saved with Save) ----
+  const hasDraftSwap = !process.argv[2] || /^function swapDraftSlots\s*\(/m.test(SRC);
+  if (hasDraftSwap) {
+    let _dsCtx;
+    const ds = (p, i, j) => {
+      if (!_dsCtx) { _dsCtx = { Array }; vm.createContext(_dsCtx); vm.runInContext(extractFunction("swapDraftSlots"), _dsCtx); }
+      return vm.runInContext("swapDraftSlots(p, i, j)", Object.assign(_dsCtx, { p, i, j }));
+    };
+    await test("หน้าแก้เกม: สลับช่องทีมแดง↔ฟ้า ได้ (ร่าง ยังไม่บันทึก)", async () => {
+      const p = ["a", "b", "c", "d"]; const snap = p.join();
+      eq(ds(p, 0, 3).join(), "d,b,c,a", "slot 0 ↔ 3");
+      eq(ds(p, 2, 1).join(), "a,c,b,d", "slot 2 ↔ 1");
+      eq(p.join(), snap, "input not mutated");
+    });
+    await test("หน้าแก้เกม: ทีมเดียวกัน / ช่องว่าง / เลขช่องผิด → ไม่สลับ", async () => {
+      const p = ["a", "b", "c", null];
+      eq(ds(p, 0, 1), p, "same team (red)");
+      eq(ds(p, 2, 3), p, "same team (blue)");
+      eq(ds(p, 0, 3), p, "empty slot");
+      eq(ds(p, 0, 7), p, "bad slot");
+    });
+    await test("หน้าแก้เกม: ชื่อในช่องทีมแตะได้ + เปิดหน้าต่างใหม่ล้างตัวที่เลือกไว้", async () => {
+      const rd = extractFunction("renderMatchDraft");
+      eq((rd.match(/data-draft-swap="\$\{slotIdx\}"/g) || []).length, 2, "both team boxes have tappable names");
+      // a real finger lands on the pill around the name, not the small text → the whole pill must listen
+      eq((rd.match(/<div data-draft-swap="\$\{slotIdx\}" class="inline-flex[^"]*cursor-pointer/g) || []).length, 2, "the whole name pill is the tap target (red + blue)");
+      assert(/data-draft-swap\]"\)\.forEach\(el => \{\s*el\.addEventListener\("click", \(e\) => \{\s*if \(e\.target\.closest\("button"\)\) return;/.test(rd), "tapping ✕ on the pill still only removes the player");
+      assert(/matchDraftPlayers = swapDraftSlots\(matchDraftPlayers,/.test(rd), "tap uses swapDraftSlots on the draft");
+      assert(!/saveMatches|txUpdateList/.test(rd.slice(rd.indexOf("data-draft-swap]"))), "no save on tap — only Save button saves");
+      const resets = (SRC.match(/matchDraftPlayers = (\[\]|\[\.\.\.\(match\.players)[^\n]*\n\s*matchDraftExempts = [^\n]*\n\s*draftSwapSlot = null;/g) || []).length;
+      eq(resets, 2, "new game and edit game both clear the picked slot");
+    });
+  }
+
   // ---- v3.31.3: version number in a corner of Club Settings ----
   if (!process.argv[2]) {
     await test("เลขเวอร์ชัน: มุมล่างขวาของ Club Settings แสดงเวอร์ชันที่เครื่องนี้รันอยู่", async () => {
