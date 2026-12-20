@@ -8072,6 +8072,7 @@ if ("serviceWorker" in navigator) {
 // เทียบเลข ?v= ของ app.js ที่เครื่องนี้รันอยู่ กับเลขใน index.html ล่าสุดบน server
 // ไม่ตรง = เด้งหน้าต่างขวางกลางจอ (ปิดไม่ได้) ให้กดอัปเดต — กันเครื่องที่ค้างเวอร์ชันเก่าเขียนข้อมูลทับ (2026-11-15)
 const RUNNING_VERSION = new URL(import.meta.url).searchParams.get("v");
+if ($("appVersionLabel")) $("appVersionLabel").textContent = RUNNING_VERSION ? `v${RUNNING_VERSION}` : "";   // มุม Club Settings
 
 async function checkForUpdate() {
   if (!RUNNING_VERSION || !navigator.onLine || !$("updateOverlay")?.classList.contains("hidden")) return;

@@ -1262,6 +1262,17 @@ if (hasSwap) {
       eq((rm.match(/saveMatches\(arr => swap/g) || []).length, 1, "only one swap save (team swap)");
     });
   }
+  // ---- v3.31.3: version number in a corner of Club Settings ----
+  if (!process.argv[2]) {
+    await test("เลขเวอร์ชัน: มุมล่างขวาของ Club Settings แสดงเวอร์ชันที่เครื่องนี้รันอยู่", async () => {
+      const html = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
+      const modal = html.slice(html.indexOf('id="clubSettingsModal"'), html.indexOf('id="quickGuideModal"'));
+      assert(/id="appVersionLabel"[^>]*text-right/.test(modal), "label sits inside Club Settings, right-aligned");
+      assert(/\$\("appVersionLabel"\)[\s\S]{0,80}RUNNING_VERSION/.test(SRC), "label filled from RUNNING_VERSION (the app.js ?v= actually running)");
+      assert(SRC.indexOf('$("appVersionLabel")') > SRC.indexOf("const RUNNING_VERSION"), "set after RUNNING_VERSION is defined");
+    });
+  }
+
   // ---- v3.31.2: swap two players between the red and blue team of the SAME game ----
   let _stCtx;
   const st = (arr, ...a) => {
