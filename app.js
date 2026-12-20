@@ -2723,28 +2723,6 @@ function renderAuditLog() {
   }).join("");
 }
 
-// สลับคน 2 คนระหว่าง 2 เกม (v3.31.0) — pure function ใช้กับ saveMatches (แก้บนรายการล่าสุดจาก server)
-// คนที่เข้ามาแทนอยู่ตำแหน่งเดิม (ทีมเดิม) · ลูก/สนาม/Done อยู่กับเกม · สิทธิ์ฟรีค่าลูกติดตัวคน
-// ข้อมูลบน server ไม่ตรงกับที่เห็นแล้ว (คนย้าย/เกมถูกลบ/คนอยู่ในเกมนั้นอยู่แล้ว) → คืนรายการเดิม ไม่สลับ
-function swapPlayersInMatches(arr, matchIdA, pidA, matchIdB, pidB) {
-  if (matchIdA === matchIdB || pidA === pidB) return arr;
-  const iA = arr.findIndex(m => m && m.id === matchIdA);
-  const iB = arr.findIndex(m => m && m.id === matchIdB);
-  if (iA < 0 || iB < 0) return arr;
-  const playersOf = (m) => m.players || [m.a1, m.a2, m.b1, m.b2].filter(Boolean);
-  const pa = playersOf(arr[iA]), pb = playersOf(arr[iB]);
-  if (!pa.includes(pidA) || !pb.includes(pidB) || pa.includes(pidB) || pb.includes(pidA)) return arr;
-  const exA = arr[iA].exemptPlayers || [], exB = arr[iB].exemptPlayers || [];
-  const moveEx = (ex, out, inn, fromEx) => {
-    const r = ex.filter(id => id !== out);
-    if (fromEx.includes(inn)) r.push(inn);
-    return r;
-  };
-  const next = [...arr];
-  next[iA] = { ...arr[iA], players: pa.map(id => id === pidA ? pidB : id), exemptPlayers: moveEx(exA, pidA, pidB, exB) };
-  next[iB] = { ...arr[iB], players: pb.map(id => id === pidB ? pidA : id), exemptPlayers: moveEx(exB, pidB, pidA, exA) };
-  return next;
-}
 // สลับทีมในเกมเดียวกัน (v3.31.2): เกม 4 คน ตำแหน่ง 0-1 = ทีมแดง, 2-3 = ทีมฟ้า → สลับ 2 คนที่อยู่คนละทีม
 // ลูก/สนาม/Done/ฟรีค่าลูก ไม่เปลี่ยน (ยังเล่นเกมเดิม) · ข้อมูลบน server ไม่ตรงแล้ว / ทีมเดียวกัน → คืนรายการเดิม
 function swapTeamsInMatch(arr, matchId, pidA, pidB) {
@@ -2903,7 +2881,7 @@ function renderMatches() {
     });
   });
 
-  // แตะชื่อผู้เล่นในการ์ด → เลือก · แตะชื่อในเกมอื่น → ถามแล้วสลับ 2 คนนั้น (บันทึกผ่าน transaction)
+  // แตะชื่อผู้เล่นในการ์ด → เลือก · แตะชื่อทีมตรงข้ามในเกมเดียวกัน → ถามแล้วสลับทีม (บันทึกผ่าน transaction)
   list.querySelectorAll("[data-swap-pid]").forEach(el => {
     el.addEventListener("click", async (e) => {
       e.stopPropagation();
@@ -2932,26 +2910,11 @@ function renderMatches() {
           return;
         }
       }
-      if (!swapPick || swapPick.matchId === matchId) {
-        // เลือกครั้งแรก / แตะชื่ออื่นทีมเดียวกัน = เปลี่ยนตัวที่เลือก / แตะชื่อเดิมซ้ำ = ยกเลิก
-        swapPick = (swapPick && swapPick.matchId === matchId && swapPick.pid === pid) ? null : { matchId, pid };
-        renderMatches();
-        if (swapPick) toast(`🔁 แตะชื่อในเกมอื่น หรือทีมตรงข้าม เพื่อสลับกับ ${nameOf(pid)}`, 3000);
-        return;
-      }
-      const pick = swapPick;
-      swapPick = null;
+      // เลือกครั้งแรก / แตะชื่ออื่น (ทีมเดียวกันหรือเกมอื่น) = เปลี่ยนตัวที่เลือก / แตะชื่อเดิมซ้ำ = ยกเลิก
+      // (สลับข้ามเกมเอาออกแล้วตามที่ Ball ขอ — สลับได้เฉพาะแดง↔ฟ้าในเกมเดียวกัน)
+      swapPick = (swapPick && swapPick.matchId === matchId && swapPick.pid === pid) ? null : { matchId, pid };
       renderMatches();
-      if (pid === pick.pid || playersIn(pick.matchId).includes(pid) || playersIn(matchId).includes(pick.pid)) {
-        toast("สลับไม่ได้ — คนนี้อยู่ในเกมนั้นแล้ว", 3000);
-        return;
-      }
-      if (!confirm(`สลับ ${nameOf(pick.pid)} (เกมที่ ${noOf(pick.matchId)}) ↔ ${nameOf(pid)} (เกมที่ ${noOf(matchId)}) ?`)) return;
-      const ok = await saveMatches(arr => swapPlayersInMatches(arr, pick.matchId, pick.pid, matchId, pid));
-      if (!ok) return;
-      toast(playersIn(pick.matchId).includes(pid)
-        ? `🔁 สลับ ${nameOf(pick.pid)} ↔ ${nameOf(pid)} แล้ว`
-        : "สลับไม่ได้ — ข้อมูลเปลี่ยนไปแล้ว ลองใหม่อีกครั้ง", 3000);
+      if (swapPick) toast(`🔁 แตะชื่อทีมตรงข้ามในเกมนี้ เพื่อสลับทีมกับ ${nameOf(pid)}`, 3000);
     });
   });
 
