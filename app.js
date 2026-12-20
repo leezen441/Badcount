@@ -976,6 +976,7 @@ document.addEventListener("visibilitychange", () => {
 
 // เมื่อ network กลับมา online → re-subscribe ทันที
 window.addEventListener("online", () => {
+  updateOfflineBar();
   forceResyncFirestore("network กลับมา online");
   toast("🌐 เชื่อมต่ออินเทอร์เน็ตได้แล้ว — กำลังโหลดข้อมูลใหม่");
 });
@@ -1013,8 +1014,19 @@ window.addEventListener("pageshow", (e) => {
 
 // แจ้งเตือนเมื่อ offline
 window.addEventListener("offline", () => {
+  updateOfflineBar();
   toast("⚠️ ไม่มีอินเทอร์เน็ต — ข้อมูลอาจไม่อัปเดต", 4000);
 });
+
+// แถบออฟไลน์ใต้หัวเว็บ (v3.30.0) — โชว์ค้างไว้ตลอดที่ไม่มีเน็ต (toast หายใน 4 วิ)
+// แสดงผลอย่างเดียว ไม่แตะข้อมูล; โชว์เฉพาะเมื่อเบราว์เซอร์บอกชัดว่า offline (onLine === false)
+// หมายเหตุ: Wi-Fi ที่ต่อได้แต่ไม่มีเน็ตจริง เบราว์เซอร์ยังบอก online → แถบไม่ขึ้น (ข้อจำกัดของเบราว์เซอร์)
+function updateOfflineBar() {
+  const bar = $("offlineBar");
+  if (!bar) return;
+  bar.classList.toggle("hidden", navigator.onLine !== false);
+}
+updateOfflineBar();
 
 // ปุ่ม 🔄 manual refresh ในหัวเว็บ — ให้ user กดเองได้เมื่อสงสัยว่าข้อมูล stale
 $("btnRefresh")?.addEventListener("click", () => {

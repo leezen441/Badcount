@@ -976,6 +976,56 @@ if (hasAudit) {
 }
 
 // ---------------------------------------------------------------------------
+// 5c) Offline bar (v3.30.0, Badcount only — kdy skips until it gets the feature)
+// ---------------------------------------------------------------------------
+const hasOffline = !process.argv[2] || /^function updateOfflineBar\s*\(/m.test(SRC);
+if (hasOffline) {
+  const offlineCtx = (onLine, bar) => {
+    const ctx = { navigator: { onLine }, document: { getElementById: (id) => (id === "offlineBar" ? bar : null) } };
+    vm.createContext(ctx);
+    vm.runInContext([extractLine(/^const \$ = .*$/m, "$ helper"), extractFunction("updateOfflineBar"), "updateOfflineBar();"].join("\n"), ctx);
+  };
+  const fakeBar = (hidden) => {
+    const set = new Set(hidden ? ["hidden"] : []);
+    return { set, classList: { toggle: (c, on) => { if (on === undefined) on = !set.has(c); on ? set.add(c) : set.delete(c); return on; },
+      add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c) } };
+  };
+  await test("แถบออฟไลน์: ไม่มีเน็ต → โชว์แถบ", async () => {
+    const bar = fakeBar(true); offlineCtx(false, bar);
+    assert(!bar.set.has("hidden"), "bar should be visible when offline");
+  });
+  await test("แถบออฟไลน์: มีเน็ต → ซ่อนแถบ", async () => {
+    const bar = fakeBar(false); offlineCtx(true, bar);
+    assert(bar.set.has("hidden"), "bar should be hidden when online");
+  });
+  await test("แถบออฟไลน์: เบราว์เซอร์ไม่บอกสถานะ (onLine undefined) → ไม่โชว์ (กันโชว์ผิด)", async () => {
+    const bar = fakeBar(true); offlineCtx(undefined, bar);
+    assert(bar.set.has("hidden"), "unknown state must not show the bar");
+  });
+  await test("แถบออฟไลน์: ไม่มี element ก็ไม่พัง", async () => {
+    offlineCtx(false, null);
+  });
+  await test("แถบออฟไลน์: event online/offline และตอนเปิดแอปเรียก updateOfflineBar()", async () => {
+    const on = /window\.addEventListener\("online",\s*\(\)\s*=>\s*\{([\s\S]*?)\n\}\);/.exec(SRC);
+    const off = /window\.addEventListener\("offline",\s*\(\)\s*=>\s*\{([\s\S]*?)\n\}\);/.exec(SRC);
+    assert(on && /updateOfflineBar\(\)/.test(on[1]), "online listener must call updateOfflineBar()");
+    assert(off && /updateOfflineBar\(\)/.test(off[1]), "offline listener must call updateOfflineBar()");
+    assert(/forceResyncFirestore\("network กลับมา online"\)/.test(on[1]), "online listener must still resync");
+    assert(/^updateOfflineBar\(\);$/m.test(SRC), "startup call updateOfflineBar(); at top level");
+  });
+  if (!process.argv[2]) {
+    await test("index.html: #offlineBar อยู่ใน header, ซ่อนไว้ก่อน, role=status", async () => {
+      const html = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
+      const header = /<header[\s\S]*?<\/header>/.exec(html)?.[0] || "";
+      const tag = /<div id="offlineBar"[^>]*>/.exec(header)?.[0];
+      assert(tag, "#offlineBar must be inside <header>");
+      assert(/class="[^"]*\bhidden\b/.test(tag), "hidden by default");
+      assert(/role="status"/.test(tag), "role=status for screen readers");
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 6) Version / cache bump (only when index.html & sw.js sit next to app.js)
 // ---------------------------------------------------------------------------
 const indexPath = path.join(appDir, "index.html");
