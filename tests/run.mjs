@@ -16,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appPath = path.resolve(process.argv[2] || path.join(here, "..", "app.js"));
@@ -1119,13 +1119,14 @@ if (hasBill) {
       extractLine(/^const fmt = .*$/m, "fmt"),
       extractLine(/^let __calcTotalsCache = .*$/m, "__calcTotalsCache"),
       ...["escapeHtml", "listShuttleNumbers", "parseShuttleCount", "formatShuttleNumbers", "__makeTotalsKey", "calcTotals",
-          "billBreakdown", "billDetailHtml"].map(extractFunction),
+          "billBreakdown", "billDetailHtml", "calcSessionTotals"].map(extractFunction),
     ].join("\n\n"), ctx);
     return (code, vars = {}) => { Object.assign(ctx, vars); return vm.runInContext(code, ctx); };
   };
   let _billRun; const run = (...a) => (_billRun ||= billCtx())(...a); // lazy: a missing function fails the test, not the whole run
   let seedN = 7;
-  const rnd = (n) => { seedN = (seedN * 1103515245 + 12345) % 2147483648; return seedN % n; };
+  // use the HIGH bits — the low bits of this generator repeat every few calls (it never made a paid game with a free player)
+  const rnd = (n) => { seedN = (seedN * 1103515245 + 12345) % 2147483648; return Math.floor((seedN / 2147483648) * n); };
   const randomTeam = () => {
     const N = 2 + rnd(7);
     const members = Array.from({ length: N }, (_, i) => {
@@ -1177,7 +1178,7 @@ if (hasBill) {
     eq(b.total, 100 + 3 * 10, "total");
     const bob = run("billBreakdown(s, 'b')", { s });
     const g3 = bob.games.find((g) => g.no === 3);
-    assert(Math.abs(g3.shuttles - 4 / 3) < 1e-9, `Bob pays a share of Ann's free shuttle in game 3 (got ${g3.shuttles})`);
+    eq(g3.shuttles, 1, "Bob pays his normal 1 shuttle in game 3 (Ann's free shuttle is not shared out)");
     eq(run("billBreakdown(s, 'zzz')", { s }), null, "unknown member → null");
   });
   await test("ที่มายอด: หน้าต่างแสดงชื่อ (กัน HTML), เกม, ยอดรวม และราคาตั้งเอง", async () => {
@@ -1191,6 +1192,45 @@ if (hasBill) {
     const man = run("billDetailHtml(billBreakdown(s, 'b'))", { s });
     assert(man.includes("99.00") && /ตั้งราคาเอง/.test(man), "manual fee explained");
   });
+  // ---- v3.31.1: free shuttle in one game = only that person pays less, the others pay as normal ----
+  const exTeam = (exempt) => ({ courtFee: 100, courtFeeType: "perPerson", shuttlePrice: 10,
+    members: ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase() })),
+    matches: [{ id: "g1", players: ["a", "b", "c", "d"], shuttleNumbers: "1-2", exemptPlayers: exempt }] });
+  await test("ฟรีค่าลูกรายเกม: ลดเฉพาะคนนั้น คนอื่นจ่ายปกติ (ไม่หารเพิ่ม)", async () => {
+    const per = run("calcTotals(s).perMember", { s: exTeam(["a"]) });
+    eq(per.join(), "100,120,120,120", "A free, B/C/D pay their normal 2 shuttles");
+    eq(run("calcTotals(s).totalShuttles", { s: exTeam(["a"]) }), 2, "shuttles used still 2 (stock)");
+  });
+  await test("ฟรีค่าลูกรายเกม: ตั้งฟรีทุกคนในเกม → ทุกคนไม่เสียค่าลูกเกมนั้น", async () => {
+    eq(run("calcTotals(s).perMember", { s: exTeam(["a", "b", "c", "d"]) }).join(), "100,100,100,100", "all free");
+  });
+  await test("ข้อมูลสุ่มครอบคลุม: มีเกมที่ใช้ลูกจริงและมีคนฟรีค่าลูก (กันเทสสุ่มไม่โดนกรณีนี้)", async () => {
+    let hit = 0;
+    for (let t = 0; t < 600; t++) {
+      const s = randomTeam();
+      if (s.shuttlePrice > 0 && s.matches.some((g) => (g.exemptPlayers || []).length > 0 && (g.exemptPlayers.length < (g.players || [g.a1]).length) && run("parseShuttleCount(n, s)", { n: g.shuttleNumbers, s }) > 0)) hit++;
+    }
+    assert(hit >= 50, `only ${hit}/600 random teams have a paid game with a free player`);
+  });
+  await test("ฟรีค่าลูกรายเกม: calcSessionTotals (ประวัติ/สถิติ/จ่ายเงิน) คิดตรงกับ calcTotals ทุกคน (สุ่ม 600 ทีม)", async () => {
+    for (let t = 0; t < 600; t++) {
+      const s = randomTeam();
+      const a = run("calcTotals(s).perMember", { s }), b = run("calcSessionTotals(s).perMember", { s });
+      a.forEach((x, i) => assert(Math.abs(x - b[i]) < 1e-9, `team ${t} member ${i}: calcTotals ${x} vs calcSessionTotals ${b[i]}`));
+    }
+  });
+  const totalsApi = path.join(appDir, "api", "_totals.js");
+  if (fs.existsSync(totalsApi)) {
+    await test("ฟรีค่าลูกรายเกม: api/_totals.js (บอท LINE ทวงเงิน) คิดตรงกับเว็บทุกคน (สุ่ม 600 ทีม)", async () => {
+      const api = await import(pathToFileURL(totalsApi).href + `?t=${Date.now()}`);
+      for (let t = 0; t < 600; t++) {
+        const s = randomTeam();
+        const a = run("calcSessionTotals(s).perMember", { s }), b = api.calcSessionTotals(JSON.parse(JSON.stringify(s))).perMember;
+        a.forEach((x, i) => assert(Math.abs(x - b[i]) < 1e-9, `team ${t} member ${i}: web ${x} vs LINE bot ${b[i]}`));
+      }
+    });
+  }
+
   if (!process.argv[2]) {
     await test("ที่มายอด: ยอดในรายชื่อเป็นปุ่ม bill-detail และเปิดหน้าต่างโดยไม่บันทึกอะไร", async () => {
       const rm = extractFunction("renderMembers");

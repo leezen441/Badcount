@@ -47,23 +47,13 @@ export function calcSessionTotals(s) {
     const count = parseShuttleCount(match.shuttleNumbers, s);
     matchShuttlesTotal += count;
 
+    // ฟรีค่าลูกในเกมนี้ (v3.31.1): ลดเฉพาะคนที่ได้สิทธิ์ (ไม่เสียค่าลูกเกมนี้) — คนอื่นจ่ายเท่าเดิม ไม่หารส่วนนั้นเพิ่ม
     const exemptPlayers = match.exemptPlayers || [];
-    const activeExempts = pIds.filter(id => exemptPlayers.includes(id));
-    const exemptCount = activeExempts.length;
-
-    if (exemptCount > 0 && exemptCount < pIds.length) {
-      const payingCount = pIds.length - exemptCount;
-      const multiplier = pIds.length / payingCount;
-      pIds.forEach(id => {
-        if (!exemptPlayers.includes(id)) {
-          matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + (count * multiplier);
-        }
-      });
-    } else {
-      pIds.forEach(id => {
+    pIds.forEach(id => {
+      if (!exemptPlayers.includes(id)) {
         matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + count;
-      });
-    }
+      }
+    });
   });
 
   const totalShuttles = manualShuttles + matchShuttlesTotal;

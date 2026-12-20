@@ -2310,26 +2310,13 @@ function calcTotals(sessionObj) {
     const count = parseShuttleCount(match.shuttleNumbers, s);
     matchShuttlesTotal += count;
 
-    // ตรวจสอบรายชื่อสมาชิกที่ถูกยกเว้นค่าลูกในเกมนี้
+    // ฟรีค่าลูกในเกมนี้ (v3.31.1): ลดเฉพาะคนที่ได้สิทธิ์ (ไม่เสียค่าลูกเกมนี้) — คนอื่นจ่ายเท่าเดิม ไม่หารส่วนนั้นเพิ่ม
     const exemptPlayers = match.exemptPlayers || [];
-    const activeExempts = pIds.filter(id => exemptPlayers.includes(id));
-    const exemptCount = activeExempts.length;
-
-    if (exemptCount > 0 && exemptCount < pIds.length) {
-      // มีบางคนได้สิทธิ์ยกเว้น: ตัวหารน้อยลง คนที่เหลือแบกรับภาระค่าลูกของคนที่ถูกยกเว้นเพิ่มขึ้น
-      const payingCount = pIds.length - exemptCount;
-      const multiplier = pIds.length / payingCount; // เช่น ยกเว้น 2 คน จาก 4 คน -> multiplier = 4/2 = 2 เท่า!
-      pIds.forEach(id => {
-        if (!exemptPlayers.includes(id)) {
-          matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + (count * multiplier);
-        }
-      });
-    } else {
-      // ไม่มีคนยกเว้น หรือยกเว้นทุกคน: จ่ายเฉลี่ยเท่ากันปกติ
-      pIds.forEach(id => {
+    pIds.forEach(id => {
+      if (!exemptPlayers.includes(id)) {
         matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + count;
-      });
-    }
+      }
+    });
   });
 
   const totalShuttles = manualShuttles + matchShuttlesTotal;
@@ -2393,14 +2380,10 @@ function billBreakdown(s, memberId) {
     const times = pIds.filter(id => id === m.id).length;
     if (times === 0) return;
     const count = parseShuttleCount(match.shuttleNumbers, s);
-    const exemptPlayers = match.exemptPlayers || [];
-    const exemptCount = pIds.filter(id => exemptPlayers.includes(id)).length;
-    const partial = exemptCount > 0 && exemptCount < pIds.length;
-    const isExempt = exemptPlayers.includes(m.id);
-    let per = count;
-    if (partial) per = isExempt ? 0 : count * (pIds.length / (pIds.length - exemptCount));
+    const isExempt = (match.exemptPlayers || []).includes(m.id);   // ฟรีค่าลูกเกมนี้ = ไม่เสียค่าลูกเกมนี้ (คนอื่นจ่ายปกติ)
+    const per = isExempt ? 0 : count;
     for (let k = 0; k < times; k++) matchShuttles = matchShuttles + per;
-    games.push({ no: i + 1, count, shuttles: per * times, exempt: partial && isExempt });
+    games.push({ no: i + 1, count, shuttles: per * times, exempt: isExempt });
   });
 
   const personal = m.shuttlesUsed || 0;
@@ -2422,7 +2405,7 @@ function billBreakdown(s, memberId) {
 
 function billDetailHtml(b) {
   if (!b) return "";
-  const n = (x) => String(Math.round(x * 100) / 100);   // จำนวนลูก (อาจเป็นเศษเมื่อมีคนฟรีค่าลูกในเกม)
+  const n = (x) => String(Math.round(x * 100) / 100);   // จำนวนลูก (ลูกเบิกเอง/เว้นค่าลูกอาจเป็นเศษได้)
   const baht = (x) => `${fmt(x)} ฿`;
   const row = (label, value, cls = "") =>
     `<div class="flex justify-between items-baseline gap-3 py-1.5 border-b border-slate-100 dark:border-slate-700/60 ${cls}"><span class="min-w-0">${label}</span><span class="font-bold tabular-nums whitespace-nowrap">${value}</span></div>`;
@@ -6778,26 +6761,13 @@ function calcSessionTotals(s) {
     const count = parseShuttleCount(match.shuttleNumbers, s);
     matchShuttlesTotal += count;
     
-    // ตรวจสอบรายชื่อสมาชิกที่ถูกยกเว้นค่าลูกในเกมนี้
+    // ฟรีค่าลูกในเกมนี้ (v3.31.1): ลดเฉพาะคนที่ได้สิทธิ์ (ไม่เสียค่าลูกเกมนี้) — คนอื่นจ่ายเท่าเดิม ไม่หารส่วนนั้นเพิ่ม
     const exemptPlayers = match.exemptPlayers || [];
-    const activeExempts = pIds.filter(id => exemptPlayers.includes(id));
-    const exemptCount = activeExempts.length;
-
-    if (exemptCount > 0 && exemptCount < pIds.length) {
-      // มีบางคนได้สิทธิ์ยกเว้น: ตัวหารน้อยลง คนที่เหลือแบกรับภาระค่าลูกของคนที่ถูกยกเว้นเพิ่มขึ้น
-      const payingCount = pIds.length - exemptCount;
-      const multiplier = pIds.length / payingCount; // เช่น ยกเว้น 2 คน จาก 4 คน -> multiplier = 4/2 = 2 เท่า!
-      pIds.forEach(id => {
-        if (!exemptPlayers.includes(id)) {
-          matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + (count * multiplier);
-        }
-      });
-    } else {
-      // ไม่มีคนยกเว้น หรือยกเว้นทุกคน: จ่ายเฉลี่ยเท่ากันปกติ
-      pIds.forEach(id => {
+    pIds.forEach(id => {
+      if (!exemptPlayers.includes(id)) {
         matchShuttlesMap[id] = (matchShuttlesMap[id] || 0) + count;
-      });
-    }
+      }
+    });
   });
 
   const totalShuttles = manualShuttles + matchShuttlesTotal;
